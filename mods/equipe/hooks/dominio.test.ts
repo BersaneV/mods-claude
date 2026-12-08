@@ -2,7 +2,7 @@
 import { expect, test } from 'claude-code/testing'
 import {
   anotar, arvore, classificar, conciliar, concluir, contar, corDe, duracao, equipeVazia, HEX, LIMITE, ordenar, registrar,
-  resumo, SEM_NOTICIA_MS, TONS, type Equipe,
+  resumo, rodando, SEM_NOTICIA_MS, TONS, type Agente, type Equipe,
 } from './dominio'
 
 const novo = (id: string, inicio: number, pai?: string) => ({ id, pai, descricao: `agente ${id}`, tipo: 'Explore', missao: `missão ${id}`, inicio })
@@ -101,6 +101,40 @@ test('conciliação: status final da lista encerra; listado que some e mudo por 
   expect(de(conciliar(equipe('x'), [], SEM_NOTICIA_MS - 1), 'x')?.estado).toBe('rodando')
 })
 
+test('teammate entre turnos: idle, waiting e pending ficam "esperando", congelados e fora do rodando()', () => {
+  let eq = equipe('i', 'w', 'p', 'r') // inícios 0..3
+  eq = conciliar(eq, ['i', 'w', 'p', 'r'].map((id, k) => ({ id, status: ['idle', 'waiting', 'pending', 'running'][k] as string })), 100)
+  expect(eq.agentes.map(a => [a.estado, a.fim])).toEqual([['esperando', 100], ['esperando', 100], ['esperando', 100], ['rodando', undefined]])
+  // Continua esperando com o tempo parado onde a espera começou; 10 min de silêncio não o fecham.
+  eq = conciliar(eq, [{ id: 'i', status: 'idle' }, { id: 'r', status: 'running' }, { id: 'w', status: 'waiting' }, { id: 'p', status: 'idle' }], 3_600_000)
+  expect(de(eq, 'i')?.fim).toBe(100)
+  // Volta a running: rodando de novo; some da lista esperando: sem notícia, congelado no início da espera.
+  eq = conciliar(eq, [{ id: 'i', status: 'running' }, { id: 'r', status: 'running' }, { id: 'p', status: 'idle' }], 3_700_000)
+  expect(eq.agentes.map(a => [a.id, a.estado, a.fim])).toEqual([
+    ['i', 'rodando', undefined],
+    ['w', 'sem-noticia', 100],
+    ['p', 'esperando', 100],
+    ['r', 'rodando', undefined],
+  ])
+  expect(rodando(conciliar(equipe('t'), [{ id: 't', status: 'idle' }], 5))).toBe(false)
+  expect(corDe(de(eq, 'p') as Agente)).toBe(HEX.blue)
+})
+
+test('tool.call tira de "esperando" e de "sem notícia" e volta a rodar; concluído não revive', () => {
+  let eq = equipe('e', 's', 'c')
+  eq = conciliar(eq, [{ id: 'e', status: 'idle' }, { id: 's', status: 'running' }], 10)
+  eq = conciliar(concluir(eq, 'c', 'completed', 'ok', 11), [{ id: 'e', status: 'idle' }], 12)
+  expect(eq.agentes.map(a => a.estado)).toEqual(['esperando', 'sem-noticia', 'concluido'])
+  for (const id of ['e', 's', 'c']) eq = anotar(eq, id, 'Bash', '', 20)
+  expect(eq.agentes.map(a => [a.estado, a.fim])).toEqual([['rodando', undefined], ['rodando', undefined], ['concluido', 11]])
+})
+
+test('o cwd que a lista do engine traz (worktree) vira a raiz do agente', () => {
+  const eq = conciliar(registrar(equipeVazia(), { ...novo('wt', 0), cwd: '/sessao' }), [{ id: 'wt', status: 'running', cwd: '/wt/x' }], 1)
+  expect(de(eq, 'wt')?.cwd).toBe('/wt/x')
+  expect(de(conciliar(eq, [{ id: 'wt', status: 'running' }], 2), 'wt')?.cwd).toBe('/wt/x')
+})
+
 const ver = (linhas: ReturnType<typeof arvore>) => linhas.map(l => `${'  '.repeat(l.nivel)}${l.texto} [${l.tipo}]`)
 
 test('mini-árvore: relativa à raiz, pasta em comum agrupada e comprimida, contagem por pasta', () => {
@@ -128,8 +162,15 @@ test('mini-árvore: relativa à raiz, pasta em comum agrupada e comprimida, cont
     'package.json [alterado]',
     'README.md [lido]',
   ])
-  // Fora da raiz o caminho segue inteiro, sem a barra inicial; tudo numa pasta só comprime até ela.
-  expect(ver(arvore(['/fora/a/b/c.ts'], [], '/r', false, 20))).toEqual(['fora/a/b/ — 1 alterado [pasta]', '  c.ts [alterado]'])
+  // Fora da raiz o caminho fica absoluto (barra inicial), nunca como pasta relativa falsa.
+  expect(ver(arvore(['/fora/a/b/c.ts', '/r/d.ts', '/solto.ts'], [], '/r', false, 20))).toEqual([
+    '/fora/a/b/ — 1 alterado [pasta]',
+    '  c.ts [alterado]',
+    '/solto.ts [alterado]',
+    'd.ts [alterado]',
+  ])
+  // Sem raiz conhecida, tudo absoluto.
+  expect(ver(arvore(['/wt/x/a.ts'], [], '', false, 20))).toEqual(['/wt/x/ — 1 alterado [pasta]', '  a.ts [alterado]'])
   expect(arvore([], [], '/r', true, 20)).toEqual([])
   // Barra final ou dupla nunca vira folha sem nome.
   expect(ver(arvore(['/r/a//b.ts', '/r/c/'], [], '/r', false, 20))).toEqual(['a/ — 1 alterado [pasta]', '  b.ts [alterado]', 'c [alterado]'])

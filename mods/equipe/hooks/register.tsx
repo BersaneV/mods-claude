@@ -20,6 +20,8 @@ const CONCILIA_A_CADA = 8
 const LINHAS_ARVORE = 12
 
 let tique: { cancel: () => void } | null = null
+// Quantas vezes pediram o relógio: uma batida só para se ninguém pediu durante ela.
+let pedidos = 0
 let batidas = 0
 let raiz = ''
 
@@ -37,23 +39,26 @@ function portas($: EngineInterface): Portas {
   }
 }
 
-// Relógio da animação: bate enquanto houver agente rodando e para sozinho depois.
+// Relógio da animação e da conciliação: bate enquanto houver agente rodando (esperando não conta).
+// andar e parar são idempotentes. Uma batida lê o estado de um momento só (o engine fixa as leituras
+// de uma dispatch), então quem pede o relógio durante ela (spawn, tool.call) impede que ela o pare.
 function andar($: EngineInterface): void {
-  if (tique) return
-  tique = $.clock.every(PASSO_MS, () => {
-    void (async () => {
-      const agora = await $.clock.now()
-      await update($, relogio, r => ({ quadro: r.quadro + 1, agora }))
-      if (++batidas % CONCILIA_A_CADA === 0) {
-        const lista = await $.agent.list().catch(() => [])
-        await casos(portas($)).conciliar(lista)
-      }
-      if (!rodando(await read($, equipe))) {
-        tique?.cancel()
-        tique = null
-      }
-    })().catch(() => undefined)
-  })
+  pedidos++
+  if (!tique) tique = $.clock.every(PASSO_MS, () => void bater($).catch(() => undefined))
+}
+function parar(): void {
+  tique?.cancel()
+  tique = null
+}
+async function bater($: EngineInterface): Promise<void> {
+  const pedidosAntes = pedidos
+  const agora = await $.clock.now()
+  await update($, relogio, r => ({ quadro: r.quadro + 1, agora }))
+  if (++batidas % CONCILIA_A_CADA === 0) {
+    const lista = await $.agent.list().catch(() => [])
+    await casos(portas($)).conciliar(lista)
+  }
+  if (!rodando(await read($, equipe)) && pedidos === pedidosAntes) parar()
 }
 
 // Só o arquivo do Edit/Write/MultiEdit/Read e o notebook do NotebookEdit; o path de Grep/Glob fica de fora.
@@ -84,6 +89,7 @@ export const claudinhoTexto = (quadro: number | undefined): string[] => [
 
 const ESTADO: Record<Agente['estado'], string> = {
   rodando: 'rodando',
+  esperando: 'esperando',
   concluido: 'concluído',
   falhou: 'falhou',
   parado: 'parado',
@@ -116,7 +122,7 @@ export const register: Register = on => {
           tipo: e.subagentType,
           ...(r.model || e.model ? { modelo: r.model || e.model } : {}),
           missao: e.prompt,
-          cwd: e.cwd ?? raiz,
+          ...(e.cwd ? { cwd: e.cwd } : {}),
         })
         andar($)
       } catch {
@@ -129,7 +135,11 @@ export const register: Register = on => {
   on('tool.call', async ($, e, next) => {
     const r = await next(e)
     // Todo tool.call do agente conta como sinal de vida; só o que deu certo anota arquivo.
-    if (e.agentId) await casos(portas($)).usou(e.agentId, String(e.tool), r.deny || r.isError ? '' : caminhoDe(e)).catch(() => undefined)
+    // Um agente esperando ou sem notícia que chama ferramenta volta a rodar e religa o relógio.
+    if (e.agentId) {
+      const ativo = await casos(portas($)).usou(e.agentId, String(e.tool), r.deny || r.isError ? '' : caminhoDe(e)).catch(() => false)
+      if (ativo) andar($)
+    }
     return r
   }).catch(($, e, next) => next(e))
 

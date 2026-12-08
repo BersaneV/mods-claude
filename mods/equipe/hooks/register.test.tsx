@@ -15,7 +15,14 @@ const SPAWN = { tool_use_id: 'tu', provider: ENGINE, parentModel: 'claude-pai', 
 // Glifos que são desenho (claudinho em blocos, marcador): os únicos textos que podem levar a cor do agente.
 const GRAFICO = /^[\s▐▛█▜▌▝▘■]+$/
 
-type Opcoes = { relogio?: boolean; isPlaced?: boolean; lista?: () => { id: string; status: string }[]; openFalha?: boolean }
+type Opcoes = {
+  relogio?: boolean
+  isPlaced?: boolean
+  lista?: () => { id: string; status: string }[]
+  openFalha?: boolean
+  /** Segura a resposta de $.agent.list() até a promessa resolver. */
+  espera?: () => Promise<void>
+}
 
 // O que fica beneath do plugin: cada hook aqui faz o papel do engine.
 function engine(on: On, o: Opcoes = {}) {
@@ -33,7 +40,11 @@ function engine(on: On, o: Opcoes = {}) {
   ))
   on('tool.call', (_, e) => (visto.tool.push(e), { result: { ok: 1 } }))
   on('agent.report', (_, e) => (visto.report.push(e), { text: e.text }))
-  on('agent.list', () => (visto.listas++, { value: (o.lista?.() ?? []) as never }))
+  on('agent.list', async () => {
+    visto.listas++
+    await o.espera?.()
+    return { value: (o.lista?.() ?? []) as never }
+  })
   return { visto, clock: clock as NonNullable<typeof clock> }
 }
 
@@ -168,6 +179,77 @@ test('sem report: estava na lista do engine e sumiu fica "sem notícia", cinza e
   await clock.advance(30_000)
   expect(await ui.find({ type: 'Text', text: 'sem notícia · 9s' })).toBeDefined()
   expect(visto.listas).toBe(listas)
+  // Um tool.call dele o traz de volta e religa o relógio.
+  await $.tool.call({ tool: 'Bash', command: 'ls', agentId: 'wf' })
+  expect(await ui.find({ type: 'Text', text: /^rodando · / })).toBeDefined()
+  await clock.advance(4_800)
+  expect(visto.listas).toBe(listas + 1)
+  await ui.unmount()
+})
+
+test('teammate idle por 1 h fica "esperando": não anima, relógio parado, sem consultas; um tool.call religa', async ($, on) => {
+  const { visto, clock } = engine(on, { lista: () => [{ id: 'tm', status: 'idle' }] })
+  await iniciar($)
+  await spawn($, 'tm')
+  // Na primeira conciliação (8 batidas) a lista o dá como idle.
+  await clock.advance(4_800)
+  expect(visto.listas).toBe(1)
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const boneco = async () => (await ui.find({ type: 'Svg' }))?.props
+  const antes = await boneco()
+  expect(antes?.alt).toBe('Claudinho verde, esperando')
+  expect(await ui.find({ type: 'Text', text: 'esperando · 4s' })).toBeDefined()
+  await clock.advance(3_600_000)
+  expect(visto.listas).toBe(1)
+  expect((await boneco())?.source).toBe(antes?.source)
+  expect(await ui.find({ type: 'Text', text: 'esperando · 4s' })).toBeDefined()
+  // Volta a trabalhar: rodando, anima e consulta de novo.
+  await $.tool.call({ tool: 'Read', file_path: '/repo/a.md', agentId: 'tm' })
+  expect((await boneco())?.alt).toBe('Claudinho verde, rodando')
+  const rodandoAntes = (await boneco())?.source
+  await clock.advance(600)
+  expect((await boneco())?.source).not.toBe(rodandoAntes)
+  await clock.advance(4_200)
+  expect(visto.listas).toBe(2)
+  await ui.unmount()
+})
+
+test('agente em worktree sem cwd na chamada: a árvore usa o cwd da lista do engine, e antes dela o caminho absoluto', async ($, on) => {
+  const { clock } = engine(on, { lista: () => [{ id: 'wt', status: 'running', cwd: '/wt/x' } as never] })
+  await iniciar($)
+  await spawn($, 'wt')
+  await $.tool.call({ tool: 'Edit', file_path: '/wt/x/src/a.ts', old_string: 'a', new_string: 'b', agentId: 'wt' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: '/wt/x/src/ — 1 alterado' })).toBeDefined()
+  await clock.advance(4_800)
+  expect(await ui.find({ type: 'Text', text: 'src/ — 1 alterado' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: /^\/wt/ })).toBeUndefined()
+  await ui.unmount()
+})
+
+test('corrida: spawn durante a batida que pararia o relógio não deixa o agente novo sem relógio', async ($, on) => {
+  let soltar = () => {}
+  const portao = new Promise<void>(r => (soltar = r))
+  let travar = false
+  const { visto, clock } = engine(on, { espera: () => (travar ? portao : Promise.resolve()) })
+  await iniciar($)
+  await spawn($, 'velho')
+  await clock.advance(4_200)
+  await reportar($, 'completed', 'ok', 'velho')
+  // A 8ª batida consulta a lista e fica presa nela; nada roda, então ela pararia o relógio.
+  travar = true
+  const batida = clock.advance(600)
+  while (visto.listas === 0) await clock.settle()
+  // O spawn entra no meio da batida: o estado que ela já leu não tem o agente novo.
+  await spawn($, 'novo')
+  soltar()
+  await batida
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const quadro = async () => (await ui.findAll({ type: 'Svg' })).find(b => String(b.props.alt).endsWith('rodando'))?.props.source
+  expect(await quadro()).toBeDefined()
+  const antes = await quadro()
+  await clock.advance(600)
+  expect(await quadro()).not.toBe(antes)
   await ui.unmount()
 })
 

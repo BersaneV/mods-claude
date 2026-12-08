@@ -94,7 +94,9 @@ export function anotar(eq: Equipe, agentId: string, ferramenta: string, caminho:
     ...eq,
     agentes: eq.agentes.map((a): Agente => {
       if (a.id !== agentId) return a
-      const visto = { ...a, visto: Math.max(a.visto ?? 0, agora) }
+      // Sinal de vida: quem estava esperando ou sem notícia volta a rodar.
+      const volta = a.estado === 'esperando' || a.estado === 'sem-noticia' ? { estado: 'rodando' as const, fim: undefined } : {}
+      const visto = { ...a, ...volta, visto: Math.max(a.visto ?? 0, agora) }
       if (!arquivo || a[campo].includes(arquivo)) return visto
       const lista = [...a[campo], arquivo]
       return lista.length > LIMITE.arquivos
@@ -126,33 +128,42 @@ export function concluir(eq: Equipe, agentId: string, status: keyof typeof FIM, 
   }
 }
 
+const ESPERA = new Set(['idle', 'waiting', 'pending'])
+
 /**
- * Concilia com $.agent.list() os agentes que constam rodando aqui (report não chega para agent() de
+ * Concilia com $.agent.list() os agentes rodando ou esperando aqui (report não chega para agent() de
  * Workflow, teammates e remotos):
  * - na lista com status final: encerra por ele;
- * - na lista: marca como listado;
- * - estava na lista e sumiu: "sem notícia", tempo congelado agora;
- * - nunca apareceu e está há SEM_NOTICIA_MS sem tool.call: "sem notícia", tempo congelado no último sinal.
+ * - na lista como idle, waiting ou pending: "esperando", tempo congelado agora;
+ * - na lista com outro status (running): rodando;
+ * - estava na lista e sumiu: "sem notícia", tempo congelado agora (ou onde a espera começou);
+ * - rodando, nunca listado e há SEM_NOTICIA_MS sem tool.call: "sem notícia", congelado no último sinal.
+ * O cwd que a lista traz (o worktree do agente) passa a ser a raiz da mini-árvore dele.
  */
-export function conciliar(eq: Equipe, lista: { id: string; status: string }[], agora: number): Equipe {
+export function conciliar(eq: Equipe, lista: { id: string; status: string; cwd?: string }[], agora: number): Equipe {
   const final: Record<string, keyof typeof FIM> = { completed: 'completed', failed: 'failed', killed: 'killed' }
-  const naLista = new Map(lista.map(l => [l.id, l.status]))
+  const naLista = new Map(lista.map(l => [l.id, l]))
   return {
     ...eq,
     agentes: eq.agentes.map((a): Agente => {
-      if (a.estado !== 'rodando') return a
-      const status = naLista.get(a.id)
-      if (status !== undefined) {
-        const encerrou = final[status]
-        return encerrou ? { ...a, listado: true, estado: FIM[encerrou], fim: a.fim ?? agora } : { ...a, listado: true }
+      if (a.estado !== 'rodando' && a.estado !== 'esperando') return a
+      const l = naLista.get(a.id)
+      if (l) {
+        const base = { ...a, listado: true as const, ...(l.cwd ? { cwd: l.cwd } : {}) }
+        const encerrou = final[l.status]
+        if (encerrou) return { ...base, estado: FIM[encerrou], fim: a.fim ?? agora }
+        if (ESPERA.has(l.status)) return a.estado === 'esperando' ? base : { ...base, estado: 'esperando', fim: agora }
+        return { ...base, estado: 'rodando', fim: undefined }
       }
-      if (a.listado) return { ...a, estado: 'sem-noticia', fim: agora }
+      if (a.listado) return { ...a, estado: 'sem-noticia', fim: a.estado === 'esperando' ? (a.fim ?? agora) : agora }
+      if (a.estado === 'esperando') return a
       const visto = a.visto ?? a.inicio
       return agora - visto >= SEM_NOTICIA_MS ? { ...a, estado: 'sem-noticia', fim: visto } : a
     }),
   }
 }
 
+/** Há agente realmente rodando (esperando não conta): é o que mantém o relógio batendo. */
 export const rodando = (eq: Equipe): boolean => eq.agentes.some(a => a.estado === 'rodando')
 
 /** Primeiras linhas não vazias, para a conclusão recolhida. */
@@ -179,7 +190,7 @@ export function ordenar(eq: Equipe): { agente: Agente; nivel: number }[] {
   return saida
 }
 
-/** A cor do claudinho, da borda e do marcador: o tom do agente, ou cinza quando falhou, parou ou ficou sem notícia. */
+/** A cor do claudinho, da borda e do marcador: o tom do agente (também esperando), ou cinza quando falhou, parou ou ficou sem notícia. */
 export const corDe = (a: Agente): string => (a.estado === 'falhou' || a.estado === 'parado' || a.estado === 'sem-noticia' ? HEX.cinza : HEX[a.tom])
 
 export function duracao(ms: number): string {
@@ -205,9 +216,13 @@ const contagem = (n: No) =>
  */
 export function arvore(alterados: string[], lidos: string[], raiz: string, comLidos: boolean, limite: number): Linha[] {
   const base = raiz.replace(/\/+$/, '')
-  const rel = (f: string) => (base && f.startsWith(`${base}/`) ? f.slice(base.length + 1) : f.replace(/^\/+/, ''))
-  // Segmentos vazios (barra dupla, barra final) saem: nenhuma folha sem nome.
-  const partes = (f: string) => rel(f).split('/').filter(Boolean)
+  // Segmentos vazios (barra dupla, barra final) saem: nenhuma folha sem nome. Fora da raiz o caminho
+  // fica absoluto, com a barra inicial na primeira pasta (/outro/repo/), nunca como pasta relativa falsa.
+  const partes = (f: string) => {
+    if (base && f.startsWith(`${base}/`)) return f.slice(base.length + 1).split('/').filter(Boolean)
+    const p = f.split('/').filter(Boolean)
+    return f.startsWith('/') && p[0] ? [`/${p[0]}`, ...p.slice(1)] : p
+  }
   const itens = [
     ...alterados.map(f => ({ partes: partes(f), alterado: true })),
     ...(comLidos ? lidos.filter(f => !alterados.includes(f)).map(f => ({ partes: partes(f), alterado: false })) : []),
