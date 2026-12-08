@@ -1,34 +1,58 @@
 // Testes do Domínio: funções puras, sem $.
 import { expect, test } from 'claude-code/testing'
 import {
-  anotar, arvore, classificar, concluir, corDe, duracao, encerradosNaLista, equipeVazia, HEX, LIMITE, ordenar, registrar,
-  resumo, TONS, type Equipe,
+  anotar, arvore, classificar, conciliar, concluir, contar, corDe, duracao, equipeVazia, HEX, LIMITE, ordenar, registrar,
+  resumo, SEM_NOTICIA_MS, TONS, type Equipe,
 } from './dominio'
 
 const novo = (id: string, inicio: number, pai?: string) => ({ id, pai, descricao: `agente ${id}`, tipo: 'Explore', missao: `missão ${id}`, inicio })
 const equipe = (...ids: string[]): Equipe => ids.reduce((eq, id, i) => registrar(eq, novo(id, i)), equipeVazia())
+const de = (eq: Equipe, id: string) => eq.agentes.find(a => a.id === id)
 
-test('cores em rodízio, distintas e estáveis; orange fica fora', () => {
+test('cores em rodízio, sem red nem orange; retomada mantém a cor', () => {
   const eq = equipe('a', 'b', 'c', 'd', 'e', 'f', 'g')
-  expect(eq.agentes.map(a => a.tom)).toEqual([...TONS, 'green'])
-  expect(TONS.includes('orange' as never)).toBe(false)
-  // Retomada do mesmo id não troca a cor nem gasta tom.
+  expect(TONS).toEqual(['green', 'teal', 'blue', 'purple', 'cyan'])
+  // Com todos os tons em uso por agentes rodando, o rodízio segue.
+  expect(eq.agentes.map(a => a.tom)).toEqual([...TONS, 'green', 'teal'])
   const de_novo = registrar(concluir(eq, 'b', 'completed', 'ok', 9), novo('b', 99))
-  expect(de_novo.agentes.find(a => a.id === 'b')?.tom).toBe('teal')
-  expect(de_novo.agentes.find(a => a.id === 'b')?.estado).toBe('rodando')
+  expect(de(de_novo, 'b')?.tom).toBe('teal')
+  expect(de(de_novo, 'b')?.estado).toBe('rodando')
   expect(de_novo.proximoTom).toBe(eq.proximoTom)
 })
 
-test('edição conta como alterado, leitura como lido; repetido, desconhecido e ferramenta alheia não contam', () => {
+test('cor nova prefere um tom que nenhum agente rodando usa', () => {
+  const eq = concluir(equipe('a', 'b', 'c', 'd', 'e'), 'c', 'completed', '', 9)
+  // A vez seria de green (a, rodando) e teal (b, rodando); blue está livre porque c terminou.
+  const mais = registrar(eq, novo('f', 10))
+  expect(de(mais, 'f')?.tom).toBe('blue')
+  expect(de(registrar(mais, novo('g', 11)), 'g')?.tom).toBe('purple')
+})
+
+test('Edit/Write contam como alterado e só Read como lido; Grep, Glob, pasta e agente desconhecido não contam', () => {
   let eq = equipe('a')
-  eq = anotar(eq, 'a', 'Edit', '/r/x.ts')
-  eq = anotar(eq, 'a', 'Write', '/r/x.ts')
-  eq = anotar(eq, 'a', 'Read', '/r/y.md')
-  eq = anotar(eq, 'a', 'Bash', '/r/z')
-  eq = anotar(eq, 'zz', 'Edit', '/r/w.ts')
-  expect(eq.agentes[0]?.alterados).toEqual(['/r/x.ts'])
-  expect(eq.agentes[0]?.lidos).toEqual(['/r/y.md'])
-  expect(['MultiEdit', 'NotebookEdit', 'Grep', 'Glob'].map(classificar)).toEqual(['alterou', 'alterou', 'leu', 'leu'])
+  eq = anotar(eq, 'a', 'Edit', '/r/x.ts', 1)
+  eq = anotar(eq, 'a', 'Write', '/r/x.ts', 2)
+  eq = anotar(eq, 'a', 'Read', '/r/y.md', 3)
+  eq = anotar(eq, 'a', 'Grep', '/r/src', 4)
+  eq = anotar(eq, 'a', 'Glob', '/r/lib', 5)
+  eq = anotar(eq, 'a', 'Read', '/r/pasta/', 6)
+  eq = anotar(eq, 'a', 'Bash', '/r/z', 7)
+  eq = anotar(eq, 'zz', 'Edit', '/r/w.ts', 8)
+  expect(de(eq, 'a')?.alterados).toEqual(['/r/x.ts'])
+  expect(de(eq, 'a')?.lidos).toEqual(['/r/y.md'])
+  // Qualquer tool.call do agente renova o último sinal.
+  expect(de(eq, 'a')?.visto).toBe(7)
+  expect(['MultiEdit', 'NotebookEdit', 'Read', 'Grep', 'Glob'].map(classificar)).toEqual(['alterou', 'alterou', 'leu', undefined, undefined])
+})
+
+test('acima de 200 arquivos guarda os mais recentes e a contagem diz 200+', () => {
+  let eq = equipe('a')
+  for (let i = 0; i <= LIMITE.arquivos; i++) eq = anotar(eq, 'a', 'Edit', `/r/f${i}.ts`, i)
+  const a = de(eq, 'a')
+  expect(a?.alterados).toHaveLength(LIMITE.arquivos)
+  expect(a?.alterados[0]).toBe('/r/f1.ts')
+  expect(contar(a?.alterados.length ?? 0, a?.alteradosCortados)).toBe('200+')
+  expect(contar(a?.lidos.length ?? 0, a?.lidosCortados)).toBe('0')
 })
 
 test('conclusão: estado pelo status, texto truncado no limite, texto vazio não apaga', () => {
@@ -51,17 +75,30 @@ test('ordem do painel: mais recente no topo, filho recuado sob o pai', () => {
   expect(ordenar(eq).map(x => `${x.agente.id}:${x.nivel}`)).toEqual(['orfao:0', 'outro:0', 'pai:0', 'filho:1'])
 })
 
-test('falhou e parado em cinza; o resto no tom', () => {
-  const eq = concluir(concluir(equipe('a', 'b', 'c'), 'a', 'failed', '', 1), 'b', 'stopped', '', 1)
-  expect(eq.agentes.map(corDe)).toEqual([HEX.cinza, HEX.cinza, HEX.blue])
+test('falhou, parado e sem notícia em cinza; o resto no tom', () => {
+  let eq = concluir(concluir(equipe('a', 'b', 'c', 'd'), 'a', 'failed', '', 1), 'b', 'stopped', '', 1)
+  eq = conciliar(eq, [{ id: 'd', status: 'running' }], 2)
+  eq = conciliar(eq, [], 3)
+  expect(eq.agentes.map(a => a.estado)).toEqual(['falhou', 'parado', 'rodando', 'sem-noticia'])
+  expect(eq.agentes.map(corDe)).toEqual([HEX.cinza, HEX.cinza, HEX.blue, HEX.cinza])
   expect(duracao(65_400)).toBe('1m 05s')
 })
 
-test('lista do engine fecha só quem ainda consta rodando', () => {
-  const eq = concluir(equipe('a', 'b'), 'b', 'completed', '', 1)
-  expect(encerradosNaLista(eq, [{ id: 'a', status: 'killed' }, { id: 'b', status: 'completed' }, { id: 'x', status: 'failed' }])).toEqual([
-    { id: 'a', status: 'stopped' },
+test('conciliação: status final da lista encerra; listado que some e mudo por 10 min ficam sem notícia, com tempo congelado', () => {
+  let eq = equipe('fim', 'sumiu', 'mudo', 'ativo') // inícios 0, 1, 2, 3
+  eq = conciliar(eq, [{ id: 'fim', status: 'killed' }, { id: 'sumiu', status: 'running' }], 1_000)
+  expect([de(eq, 'fim')?.estado, de(eq, 'fim')?.fim, de(eq, 'sumiu')?.listado]).toEqual(['parado', 1_000, true])
+  eq = anotar(eq, 'ativo', 'Bash', '', SEM_NOTICIA_MS)
+  // 'sumiu' estava na lista e saiu: sem notícia agora. 'mudo' nunca apareceu e passou 10 min calado.
+  eq = conciliar(eq, [], SEM_NOTICIA_MS + 2)
+  expect(eq.agentes.map(a => [a.id, a.estado, a.fim])).toEqual([
+    ['fim', 'parado', 1_000],
+    ['sumiu', 'sem-noticia', SEM_NOTICIA_MS + 2],
+    ['mudo', 'sem-noticia', 2],
+    ['ativo', 'rodando', undefined],
   ])
+  // Um pouco antes dos 10 min, nada muda.
+  expect(de(conciliar(equipe('x'), [], SEM_NOTICIA_MS - 1), 'x')?.estado).toBe('rodando')
 })
 
 const ver = (linhas: ReturnType<typeof arvore>) => linhas.map(l => `${'  '.repeat(l.nivel)}${l.texto} [${l.tipo}]`)
@@ -94,6 +131,8 @@ test('mini-árvore: relativa à raiz, pasta em comum agrupada e comprimida, cont
   // Fora da raiz o caminho segue inteiro, sem a barra inicial; tudo numa pasta só comprime até ela.
   expect(ver(arvore(['/fora/a/b/c.ts'], [], '/r', false, 20))).toEqual(['fora/a/b/ — 1 alterado [pasta]', '  c.ts [alterado]'])
   expect(arvore([], [], '/r', true, 20)).toEqual([])
+  // Barra final ou dupla nunca vira folha sem nome.
+  expect(ver(arvore(['/r/a//b.ts', '/r/c/'], [], '/r', false, 20))).toEqual(['a/ — 1 alterado [pasta]', '  b.ts [alterado]', 'c [alterado]'])
 })
 
 test('mini-árvore: acima do limite, as primeiras linhas e "+N mais"', () => {
@@ -109,7 +148,7 @@ const luz = (hex: string) => {
 }
 const contraste = (a: string, b: string) => (Math.max(luz(a), luz(b)) + 0.05) / (Math.min(luz(a), luz(b)) + 0.05)
 
-test('cada cor tem contraste de pelo menos 3:1 no tema claro e no escuro', () => {
+test('cada cor de agente, usada só em elementos gráficos, tem contraste de pelo menos 3:1 no tema claro e no escuro', () => {
   for (const hex of Object.values(HEX)) {
     expect(contraste(hex, '#ffffff')).toBeGreaterThanOrEqual(3)
     expect(contraste(hex, '#1e1e1e')).toBeGreaterThanOrEqual(3)

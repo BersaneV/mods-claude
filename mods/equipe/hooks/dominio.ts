@@ -5,9 +5,13 @@ export type { Agente, Equipe, Estado, Tom }
 
 /** Tons dos agentes. orange fica para a sessão principal; os agentes recebem os outros em rodízio. */
 export const TOM_PRINCIPAL = 'orange'
-export const TONS: readonly Tom[] = ['green', 'teal', 'blue', 'purple', 'cyan', 'red']
+// Sem red: no painel ele leria como erro.
+export const TONS: readonly Tom[] = ['green', 'teal', 'blue', 'purple', 'cyan']
 
-/** Hex de cada tom, com contraste de pelo menos 3:1 sobre fundo branco e sobre #1e1e1e. */
+/**
+ * Hex de cada tom, só para elementos gráficos (claudinho, borda, marcador ■): contraste de pelo menos 3:1
+ * sobre #ffffff e sobre #1e1e1e. Nenhum texto usa estas cores: um hex só não chega a 4,5:1 nos dois temas.
+ */
 export const HEX: Record<Tom | typeof TOM_PRINCIPAL | 'cinza', string> = {
   orange: '#ea580c',
   green: '#16a34a',
@@ -15,13 +19,15 @@ export const HEX: Record<Tom | typeof TOM_PRINCIPAL | 'cinza', string> = {
   blue: '#3b82f6',
   purple: '#a855f7',
   cyan: '#0891b2',
-  red: '#ef4444',
   cinza: '#7c818a',
 }
 
 
 /** Limites explícitos: o estado da sessão não cresce sem fim. */
 export const LIMITE = { descricao: 120, missao: 4_000, conclusao: 8_000, arquivos: 200, agentes: 60 } as const
+
+/** Agente que nunca apareceu em $.agent.list() e ficou este tempo sem tool.call passa a "sem notícia". */
+export const SEM_NOTICIA_MS = 10 * 60_000
 
 export const equipeVazia = (): Equipe => ({ agentes: [], proximoTom: 0 })
 
@@ -31,10 +37,19 @@ export function truncar(texto: string, max: number): string {
 
 export type Novo = { id: string; pai?: string; descricao: string; tipo: string; modelo?: string; missao: string; cwd?: string; inicio: number }
 
-/** Registra um agente que começou; um id já conhecido (retomada) volta a rodar com a mesma cor e arquivos. */
+/**
+ * Registra um agente que começou; um id já conhecido (retomada) volta a rodar com a mesma cor e arquivos.
+ * A cor segue o rodízio, pulando os tons de agentes que estão rodando enquanto houver tom livre.
+ */
 export function registrar(eq: Equipe, n: Novo): Equipe {
   if (eq.agentes.some(a => a.id === n.id))
-    return { ...eq, agentes: eq.agentes.map(a => (a.id === n.id ? { ...a, estado: 'rodando', fim: undefined } : a)) }
+    return {
+      ...eq,
+      agentes: eq.agentes.map(a => (a.id === n.id ? { ...a, estado: 'rodando', fim: undefined, visto: n.inicio } : a)),
+    }
+  const ocupados = new Set(eq.agentes.filter(a => a.estado === 'rodando').map(a => a.tom))
+  const passo = TONS.map((_, k) => k).find(k => !ocupados.has(TONS[(eq.proximoTom + k) % TONS.length] as Tom)) ?? 0
+  const indice = eq.proximoTom + passo
   const novo: Agente = {
     id: n.id,
     ...(n.pai ? { pai: n.pai } : {}),
@@ -43,9 +58,10 @@ export function registrar(eq: Equipe, n: Novo): Equipe {
     ...(n.modelo ? { modelo: n.modelo } : {}),
     missao: truncar(n.missao, LIMITE.missao),
     ...(n.cwd ? { cwd: n.cwd } : {}),
-    tom: TONS[eq.proximoTom % TONS.length] as Tom,
+    tom: TONS[indice % TONS.length] as Tom,
     estado: 'rodando',
     inicio: n.inicio,
+    visto: n.inicio,
     alterados: [],
     lidos: [],
   }
@@ -56,28 +72,40 @@ export function registrar(eq: Equipe, n: Novo): Equipe {
     if (i < 0) break
     agentes = agentes.filter((_, j) => j !== i)
   }
-  return { agentes, proximoTom: eq.proximoTom + 1 }
+  return { agentes, proximoTom: indice + 1 }
 }
 
 const ALTERA = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
-const LE = new Set(['Read', 'Grep', 'Glob'])
+// Só Read conta como leitura: o path de Grep e Glob é uma pasta de busca, não um arquivo lido.
+const LE = new Set(['Read'])
 
 export function classificar(ferramenta: string): 'alterou' | 'leu' | undefined {
   return ALTERA.has(ferramenta) ? 'alterou' : LE.has(ferramenta) ? 'leu' : undefined
 }
 
-/** Anota um arquivo tocado por um agente conhecido; o resto não muda. */
-export function anotar(eq: Equipe, agentId: string, ferramenta: string, caminho: string): Equipe {
+/** Um tool.call do agente: renova o último sinal dele e, se for edição ou Read de um arquivo, anota o arquivo. */
+export function anotar(eq: Equipe, agentId: string, ferramenta: string, caminho: string, agora: number): Equipe {
   const tipo = classificar(ferramenta)
-  if (!tipo || !caminho || !eq.agentes.some(a => a.id === agentId)) return eq
+  // Caminho de pasta (termina em /) nunca vira arquivo.
+  const arquivo = tipo && caminho && !caminho.endsWith('/') ? caminho : ''
   const campo = tipo === 'alterou' ? 'alterados' : 'lidos'
+  const corte = tipo === 'alterou' ? 'alteradosCortados' : 'lidosCortados'
   return {
     ...eq,
-    agentes: eq.agentes.map(a =>
-      a.id !== agentId || a[campo].includes(caminho) ? a : { ...a, [campo]: [...a[campo], caminho].slice(-LIMITE.arquivos) },
-    ),
+    agentes: eq.agentes.map((a): Agente => {
+      if (a.id !== agentId) return a
+      const visto = { ...a, visto: Math.max(a.visto ?? 0, agora) }
+      if (!arquivo || a[campo].includes(arquivo)) return visto
+      const lista = [...a[campo], arquivo]
+      return lista.length > LIMITE.arquivos
+        ? { ...visto, [campo]: lista.slice(-LIMITE.arquivos), [corte]: true as const }
+        : { ...visto, [campo]: lista }
+    }),
   }
 }
+
+/** "200+" quando a lista passou do limite e perdeu os mais antigos. */
+export const contar = (n: number, cortado: boolean | undefined): string => (cortado ? `${n}+` : String(n))
 
 const FIM: Record<'completed' | 'failed' | 'stopped' | 'killed', Estado> = {
   completed: 'concluido',
@@ -98,13 +126,31 @@ export function concluir(eq: Equipe, agentId: string, status: keyof typeof FIM, 
   }
 }
 
-/** Agentes que ainda constam rodando aqui, mas a lista do engine já dá por encerrados (sem report). */
-export function encerradosNaLista(eq: Equipe, lista: { id: string; status: string }[]): { id: string; status: keyof typeof FIM }[] {
-  const mapa: Record<string, keyof typeof FIM> = { completed: 'completed', failed: 'failed', killed: 'stopped' }
-  return lista.flatMap(l => {
-    const s = mapa[l.status]
-    return s && eq.agentes.some(a => a.id === l.id && a.estado === 'rodando') ? [{ id: l.id, status: s }] : []
-  })
+/**
+ * Concilia com $.agent.list() os agentes que constam rodando aqui (report não chega para agent() de
+ * Workflow, teammates e remotos):
+ * - na lista com status final: encerra por ele;
+ * - na lista: marca como listado;
+ * - estava na lista e sumiu: "sem notícia", tempo congelado agora;
+ * - nunca apareceu e está há SEM_NOTICIA_MS sem tool.call: "sem notícia", tempo congelado no último sinal.
+ */
+export function conciliar(eq: Equipe, lista: { id: string; status: string }[], agora: number): Equipe {
+  const final: Record<string, keyof typeof FIM> = { completed: 'completed', failed: 'failed', killed: 'killed' }
+  const naLista = new Map(lista.map(l => [l.id, l.status]))
+  return {
+    ...eq,
+    agentes: eq.agentes.map((a): Agente => {
+      if (a.estado !== 'rodando') return a
+      const status = naLista.get(a.id)
+      if (status !== undefined) {
+        const encerrou = final[status]
+        return encerrou ? { ...a, listado: true, estado: FIM[encerrou], fim: a.fim ?? agora } : { ...a, listado: true }
+      }
+      if (a.listado) return { ...a, estado: 'sem-noticia', fim: agora }
+      const visto = a.visto ?? a.inicio
+      return agora - visto >= SEM_NOTICIA_MS ? { ...a, estado: 'sem-noticia', fim: visto } : a
+    }),
+  }
 }
 
 export const rodando = (eq: Equipe): boolean => eq.agentes.some(a => a.estado === 'rodando')
@@ -133,8 +179,8 @@ export function ordenar(eq: Equipe): { agente: Agente; nivel: number }[] {
   return saida
 }
 
-/** A cor do claudinho: o tom do agente, ou cinza quando falhou ou foi parado. */
-export const corDe = (a: Agente): string => (a.estado === 'falhou' || a.estado === 'parado' ? HEX.cinza : HEX[a.tom])
+/** A cor do claudinho, da borda e do marcador: o tom do agente, ou cinza quando falhou, parou ou ficou sem notícia. */
+export const corDe = (a: Agente): string => (a.estado === 'falhou' || a.estado === 'parado' || a.estado === 'sem-noticia' ? HEX.cinza : HEX[a.tom])
 
 export function duracao(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000))
@@ -160,10 +206,12 @@ const contagem = (n: No) =>
 export function arvore(alterados: string[], lidos: string[], raiz: string, comLidos: boolean, limite: number): Linha[] {
   const base = raiz.replace(/\/+$/, '')
   const rel = (f: string) => (base && f.startsWith(`${base}/`) ? f.slice(base.length + 1) : f.replace(/^\/+/, ''))
+  // Segmentos vazios (barra dupla, barra final) saem: nenhuma folha sem nome.
+  const partes = (f: string) => rel(f).split('/').filter(Boolean)
   const itens = [
-    ...alterados.map(f => ({ partes: rel(f).split('/'), alterado: true })),
-    ...(comLidos ? lidos.filter(f => !alterados.includes(f)).map(f => ({ partes: rel(f).split('/'), alterado: false })) : []),
-  ]
+    ...alterados.map(f => ({ partes: partes(f), alterado: true })),
+    ...(comLidos ? lidos.filter(f => !alterados.includes(f)).map(f => ({ partes: partes(f), alterado: false })) : []),
+  ].filter(i => i.partes.length > 0)
   const raizNo = no()
   for (const { partes, alterado } of itens) {
     let atual = raizNo

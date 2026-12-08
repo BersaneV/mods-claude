@@ -6,15 +6,15 @@ import type { ElementConstructor, EngineInterface, Register, SvgProps } from 'cl
 import type { Relogio } from '../types'
 import { casos, type Portas } from './casos'
 import {
-  arvore, corDe, duracao, equipeVazia, ordenar, resumo, rodando, truncar, type Agente,
+  arvore, contar, corDe, duracao, equipeVazia, HEX, ordenar, resumo, rodando, truncar, type Agente,
 } from './dominio'
 
 const PAINEL = 'equipe'
-const equipe = atom({ plugin: 'equipe', key: 'equipe' } as const, equipeVazia(), { shape: 'equipe-1' })
-const abertos = atom({ plugin: 'equipe', key: 'abertos' } as const, {} as Record<string, boolean>, { shape: 'abertos-1' })
+const equipe = atom({ plugin: 'equipe', key: 'equipe' } as const, equipeVazia(), { shape: 'equipe-2' })
+const abertos = atom({ plugin: 'equipe', key: 'abertos' } as const, {} as Record<string, boolean>, { shape: 'abertos-2' })
 const relogio = atom({ plugin: 'equipe', key: 'relogio' } as const, { quadro: 0, agora: 0 } as Relogio, { shape: 'relogio-1' })
 const PASSO_MS = 600
-// A cada tantas batidas confere $.agent.list(): fecha quem terminou sem report.
+// A cada tantas batidas confere $.agent.list(): fecha quem terminou, sumiu ou ficou mudo sem report.
 const CONCILIA_A_CADA = 8
 // Linhas da mini-árvore de arquivos num card, contando a de "+N mais".
 const LINHAS_ARVORE = 12
@@ -23,7 +23,7 @@ let tique: { cancel: () => void } | null = null
 let batidas = 0
 let raiz = ''
 
-const abrir = ($: EngineInterface) => $.ui.open({ id: PAINEL, title: 'Agentes' }).then(() => undefined)
+const abrir = ($: EngineInterface) => $.ui.open({ id: PAINEL, title: 'Agentes' })
 
 function portas($: EngineInterface): Portas {
   return {
@@ -32,6 +32,8 @@ function portas($: EngineInterface): Portas {
     agora: () => $.clock.now(),
     // Sem esperar: numa sessão sem tela o open não deve atrasar o spawn.
     abrirPainel: async () => void abrir($).catch(() => undefined),
+    esquecer: ids =>
+      update($, abertos, a => Object.fromEntries(Object.entries(a).filter(([k]) => !ids.some(id => k.endsWith(`:${id}`))))).then(() => undefined),
   }
 }
 
@@ -54,9 +56,10 @@ function andar($: EngineInterface): void {
   })
 }
 
+// Só o arquivo do Edit/Write/MultiEdit/Read e o notebook do NotebookEdit; o path de Grep/Glob fica de fora.
 const caminhoDe = (e: object): string => {
-  const c = e as { file_path?: unknown; notebook_path?: unknown; path?: unknown }
-  const v = c.file_path ?? c.notebook_path ?? c.path
+  const c = e as { file_path?: unknown; notebook_path?: unknown }
+  const v = c.file_path ?? c.notebook_path
   return typeof v === 'string' ? v : ''
 }
 
@@ -79,8 +82,14 @@ export const claudinhoTexto = (quadro: number | undefined): string[] => [
   quadro !== undefined && quadro % 2 === 1 ? '  ▝▝ ▘▘' : '  ▘▘ ▝▝',
 ]
 
-const ESTADO: Record<Agente['estado'], string> = { rodando: 'rodando', concluido: 'concluído', falhou: 'falhou', parado: 'parado' }
-const NOME_TOM: Record<string, string> = { green: 'verde', teal: 'verde-azulado', blue: 'azul', purple: 'roxo', cyan: 'ciano', red: 'vermelho' }
+const ESTADO: Record<Agente['estado'], string> = {
+  rodando: 'rodando',
+  concluido: 'concluído',
+  falhou: 'falhou',
+  parado: 'parado',
+  'sem-noticia': 'sem notícia',
+}
+const NOME_TOM: Record<Agente['tom'], string> = { green: 'verde', teal: 'verde-azulado', blue: 'azul', purple: 'roxo', cyan: 'ciano' }
 
 export const register: Register = on => {
   on('session.start', async ($, e, next) => {
@@ -91,8 +100,8 @@ export const register: Register = on => {
   })
 
   on('command.run', { command: 'equipe' }, async $ => {
-    await abrir($)
-    return { text: 'Painel Agentes aberto.' }
+    const { isPlaced } = await abrir($)
+    return { text: isPlaced ? 'Painel Agentes aberto.' : 'O painel Agentes não pode ser mostrado nesta superfície.' }
   })
 
   // Observa sem alterar: a entrada segue igual e o resultado volta igual.
@@ -119,10 +128,8 @@ export const register: Register = on => {
 
   on('tool.call', async ($, e, next) => {
     const r = await next(e)
-    if (e.agentId && !r.deny && !r.isError) {
-      const caminho = caminhoDe(e)
-      if (caminho) await casos(portas($)).usou(e.agentId, String(e.tool), caminho).catch(() => undefined)
-    }
+    // Todo tool.call do agente conta como sinal de vida; só o que deu certo anota arquivo.
+    if (e.agentId) await casos(portas($)).usou(e.agentId, String(e.tool), r.deny || r.isError ? '' : caminhoDe(e)).catch(() => undefined)
     return r
   }).catch(($, e, next) => next(e))
 
@@ -147,8 +154,9 @@ export const register: Register = on => {
     const boneco = (a: Agente) => {
       const cor = corDe(a)
       const q = a.estado === 'rodando' ? quadro : undefined
-      const alt = `Claudinho ${a.estado === 'falhou' || a.estado === 'parado' ? 'cinza' : NOME_TOM[a.tom]}, ${ESTADO[a.estado]}`
+      const alt = `Claudinho ${cor === HEX.cinza ? 'cinza' : NOME_TOM[a.tom]}, ${ESTADO[a.estado]}`
       if (Svg) return <Svg source={claudinhoSvg(cor, q)} alt={alt} width={48} height={36} />
+      // Blocos de texto como desenho (elemento gráfico, 3:1 basta), não como texto a ler.
       return (
         <Box flexDirection="column">
           {claudinhoTexto(q).map(l => (
@@ -175,12 +183,14 @@ export const register: Register = on => {
               <Text>{`${ESTADO[a.estado]} · ${tempo}`}</Text>
             </Box>
           </Box>
-          <Text>{`Alterou ${a.alterados.length} · Leu ${a.lidos.length}`}</Text>
-          {linhas.map(l => (
-            // Alterados na cor do agente; lidos e "+N mais" esmaecidos; pastas no texto padrão.
-            <Text {...(l.tipo === 'alterado' ? { color: corDe(a) } : l.tipo === 'pasta' ? {} : { dimColor: true })}>
-              {`${'  '.repeat(l.nivel + 1)}${l.texto}`}
-            </Text>
+          <Text>{`Alterou ${contar(a.alterados.length, a.alteradosCortados)} · Leu ${contar(a.lidos.length, a.lidosCortados)}`}</Text>
+          {linhas.map((l, i) => (
+            // Texto sempre na cor padrão (lidos e "+N mais" esmaecidos); a cor do agente só no marcador ■.
+            <Box key={`linha:${a.id}:${i}`} flexDirection="row" paddingLeft={2 * (l.nivel + 1)}>
+              {l.tipo === 'alterado' && <Text color={corDe(a)}>■ </Text>}
+              {l.tipo === 'lido' && <Text dimColor>· </Text>}
+              <Text dimColor={l.tipo === 'lido' || l.tipo === 'mais'}>{l.texto}</Text>
+            </Box>
           ))}
           {a.lidos.some(f => !a.alterados.includes(f)) && (
             <Button key={`lidos:${a.id}`} plain dimColor label={comLidos ? 'Ocultar lidos' : 'Mostrar lidos'} onPress={alternar(`lidos:${a.id}`)} />
