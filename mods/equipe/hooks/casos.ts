@@ -1,6 +1,6 @@
 // Camada: Aplicação. Casos de uso do painel de agentes; dependem só do Domínio e das portas declaradas aqui.
 import {
-  anotar, concluir, encerradosNaLista, marcar, registrar, tonsAtivos, type Equipe, type Marcas, type Novo,
+  anotar, concluir, encerradosNaLista, registrar, type Equipe, type Novo,
 } from './dominio'
 
 /** Portas de saída: onde a equipe fica, o relógio e o painel. */
@@ -33,6 +33,5 @@ export function casos(p: Portas) {
       const fim = await p.agora()
       await p.alterar(eq => encerradosNaLista(eq, lista).reduce((acc, x) => concluir(acc, x.id, x.status, '', fim), eq))
     },
-    marcasDaArvore: async <T extends Marcas>(tree: T): Promise<T> => marcar(tree, tonsAtivos(await p.ler())),
   }
 }

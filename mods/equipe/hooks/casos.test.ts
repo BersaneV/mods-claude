@@ -32,13 +32,3 @@ test('arquivos, conclusão com hora e conciliação pela lista do engine', async
   await c.conciliar([{ id: 'b', status: 'killed' }])
   expect(s.eq.agentes.map(a => [a.estado, a.fim, a.alterados])).toEqual([['concluido', 4_000, ['/r/x.ts']], ['parado', 4_000, []]])
 })
-
-test('marcas da árvore seguem só os agentes em execução', async () => {
-  const { c } = dubles()
-  await c.iniciou({ id: 'a', descricao: 'A', tipo: 'Explore', missao: 'm' })
-  await c.usou('a', 'Edit', '/r/x.ts')
-  const tree = { root: '/r', flash: [], flashDim: [], flashOn: false, flashTones: {}, nodes: [] }
-  expect((await c.marcasDaArvore(tree)).flashTones).toEqual({ '/r/x.ts': 'green' })
-  await c.terminou('a', 'failed', '')
-  expect(await c.marcasDaArvore(tree)).toBe(tree)
-})

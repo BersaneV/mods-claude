@@ -3,7 +3,7 @@ import type { Agente, Equipe, Estado, Tom } from '../types'
 
 export type { Agente, Equipe, Estado, Tom }
 
-/** Tons do filetree. orange fica para a sessão principal; os agentes recebem os outros em rodízio. */
+/** Tons dos agentes. orange fica para a sessão principal; os agentes recebem os outros em rodízio. */
 export const TOM_PRINCIPAL = 'orange'
 export const TONS: readonly Tom[] = ['green', 'teal', 'blue', 'purple', 'cyan', 'red']
 
@@ -29,7 +29,7 @@ export function truncar(texto: string, max: number): string {
   return texto.length <= max ? texto : `${texto.slice(0, max - 1)}…`
 }
 
-export type Novo = { id: string; pai?: string; descricao: string; tipo: string; modelo?: string; missao: string; inicio: number }
+export type Novo = { id: string; pai?: string; descricao: string; tipo: string; modelo?: string; missao: string; cwd?: string; inicio: number }
 
 /** Registra um agente que começou; um id já conhecido (retomada) volta a rodar com a mesma cor e arquivos. */
 export function registrar(eq: Equipe, n: Novo): Equipe {
@@ -42,6 +42,7 @@ export function registrar(eq: Equipe, n: Novo): Equipe {
     tipo: n.tipo,
     ...(n.modelo ? { modelo: n.modelo } : {}),
     missao: truncar(n.missao, LIMITE.missao),
+    ...(n.cwd ? { cwd: n.cwd } : {}),
     tom: TONS[eq.proximoTom % TONS.length] as Tom,
     estado: 'rodando',
     inicio: n.inicio,
@@ -140,28 +141,60 @@ export function duracao(ms: number): string {
   return s < 60 ? `${s}s` : `${Math.floor(s / 60)}m ${String(s % 60).padStart(2, '0')}s`
 }
 
-/** Arquivo alterado → tom, só dos agentes em execução (o mais recente vence). */
-export function tonsAtivos(eq: Equipe): Record<string, Tom> {
-  const tons: Record<string, Tom> = {}
-  for (const a of [...eq.agentes].sort((x, y) => x.inicio - y.inicio))
-    if (a.estado === 'rodando') for (const f of a.alterados) tons[f] = a.tom
-  return tons
-}
+export type Linha = { nivel: number; texto: string; tipo: 'pasta' | 'alterado' | 'lido' | 'mais' }
 
-/** O que o mod lê e reescreve do estado `tree` do filetree. */
-export type Marcas = { root: string; flash: string[]; flashDim: string[]; flashOn: boolean; flashTones: Record<string, string> }
+type No = { pastas: Map<string, No>; arquivos: { nome: string; alterado: boolean }[]; alterados: number; lidos: number }
+const no = (): No => ({ pastas: new Map(), arquivos: [], alterados: 0, lidos: 0 })
+
+const contagem = (n: No) =>
+  [n.alterados && `${n.alterados} ${n.alterados === 1 ? 'alterado' : 'alterados'}`, n.lidos && `${n.lidos} ${n.lidos === 1 ? 'lido' : 'lidos'}`]
+    .filter(Boolean)
+    .join(', ')
 
 /**
- * Força no valor do filetree as marcas dos agentes em execução: cada arquivo alterado por um deles
- * (sob a raiz da árvore) entra em `flash` com o tom do agente, inclusive o que o filetree já marcara
- * com o tom padrão. Sem agente em execução, devolve o mesmo objeto.
+ * Mini-árvore dos arquivos de um agente: caminhos relativos a `raiz`, pastas em comum agrupadas,
+ * pasta sem arquivo e com uma só subpasta comprimida (src/app/x/), contagem por pasta, pastas antes
+ * de arquivos em ordem alfabética. Lidos entram só com `comLidos`. Passando de `limite` linhas, as
+ * primeiras `limite - 1` e uma linha "+N mais".
  */
-export function marcar<T extends Marcas>(tree: T, tons: Record<string, string>): T {
-  const raiz = tree.root.endsWith('/') ? tree.root : `${tree.root}/`
-  const nossos = Object.keys(tons).filter(f => tree.root && f.startsWith(raiz))
-  if (nossos.length === 0) return tree
-  const base = tree.flashOn ? tree : { ...tree, flash: [], flashDim: [], flashTones: {} }
-  const flashTones = { ...base.flashTones }
-  for (const f of nossos) flashTones[f] = tons[f] as string
-  return { ...base, flash: [...new Set([...base.flash, ...nossos])], flashDim: base.flashDim.filter(d => !tons[d]), flashOn: true, flashTones }
+export function arvore(alterados: string[], lidos: string[], raiz: string, comLidos: boolean, limite: number): Linha[] {
+  const base = raiz.replace(/\/+$/, '')
+  const rel = (f: string) => (base && f.startsWith(`${base}/`) ? f.slice(base.length + 1) : f.replace(/^\/+/, ''))
+  const itens = [
+    ...alterados.map(f => ({ partes: rel(f).split('/'), alterado: true })),
+    ...(comLidos ? lidos.filter(f => !alterados.includes(f)).map(f => ({ partes: rel(f).split('/'), alterado: false })) : []),
+  ]
+  const raizNo = no()
+  for (const { partes, alterado } of itens) {
+    let atual = raizNo
+    const nome = partes.pop() ?? ''
+    for (const p of partes) {
+      let filho = atual.pastas.get(p)
+      if (!filho) atual.pastas.set(p, (filho = no()))
+      atual = filho
+      if (alterado) filho.alterados++
+      else filho.lidos++
+    }
+    atual.arquivos.push({ nome, alterado })
+  }
+  const linhas: Linha[] = []
+  const descer = (n: No, nivel: number) => {
+    for (const [nome0, filho0] of [...n.pastas].sort(([a], [b]) => a.localeCompare(b))) {
+      let nome = `${nome0}/`
+      let filho = filho0
+      while (filho.arquivos.length === 0 && filho.pastas.size === 1) {
+        const [[sub, neto]] = [...filho.pastas] as [[string, No]]
+        nome += `${sub}/`
+        filho = neto
+      }
+      linhas.push({ nivel, texto: `${nome} — ${contagem(filho)}`, tipo: 'pasta' })
+      descer(filho, nivel + 1)
+    }
+    for (const a of [...n.arquivos].sort((x, y) => x.nome.localeCompare(y.nome)))
+      linhas.push({ nivel, texto: a.nome, tipo: a.alterado ? 'alterado' : 'lido' })
+  }
+  descer(raizNo, 0)
+  if (linhas.length <= limite) return linhas
+  const mostradas = linhas.slice(0, Math.max(0, limite - 1))
+  return [...mostradas, { nivel: 0, texto: `+${linhas.length - mostradas.length} mais`, tipo: 'mais' }]
 }

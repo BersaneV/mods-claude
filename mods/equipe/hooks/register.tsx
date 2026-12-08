@@ -6,7 +6,7 @@ import type { ElementConstructor, EngineInterface, Register, SvgProps } from 'cl
 import type { Relogio } from '../types'
 import { casos, type Portas } from './casos'
 import {
-  corDe, duracao, equipeVazia, ordenar, resumo, rodando, truncar, type Agente, type Marcas,
+  arvore, corDe, duracao, equipeVazia, ordenar, resumo, rodando, truncar, type Agente,
 } from './dominio'
 
 const PAINEL = 'equipe'
@@ -16,7 +16,8 @@ const relogio = atom({ plugin: 'equipe', key: 'relogio' } as const, { quadro: 0,
 const PASSO_MS = 600
 // A cada tantas batidas confere $.agent.list(): fecha quem terminou sem report.
 const CONCILIA_A_CADA = 8
-const ARQUIVOS_NO_CARD = 8
+// Linhas da mini-árvore de arquivos num card, contando a de "+N mais".
+const LINHAS_ARVORE = 12
 
 let tique: { cancel: () => void } | null = null
 let batidas = 0
@@ -58,8 +59,6 @@ const caminhoDe = (e: object): string => {
   const v = c.file_path ?? c.notebook_path ?? c.path
   return typeof v === 'string' ? v : ''
 }
-
-const relativo = (f: string) => (raiz && f.startsWith(`${raiz}/`) ? f.slice(raiz.length + 1) : f)
 
 // Claudinho em pixel: corpo com dois olhos vazados, braços laterais e quatro pernas que alternam ao andar.
 const PERNAS = [2, 4, 7, 9]
@@ -108,6 +107,7 @@ export const register: Register = on => {
           tipo: e.subagentType,
           ...(r.model || e.model ? { modelo: r.model || e.model } : {}),
           missao: e.prompt,
+          cwd: e.cwd ?? raiz,
         })
         andar($)
       } catch {
@@ -130,15 +130,6 @@ export const register: Register = on => {
     const r = await next(e)
     await casos(portas($)).terminou(e.agentId, e.status, e.text).catch(() => undefined)
     return r
-  }).catch(($, e, next) => next(e))
-
-  // Filetree: só o dono escreve `tree`; aqui o valor que ele grava ganha o tom dos agentes em execução.
-  // shortcut: o filetree 0.9.2 desenha do cache em memória (hooks/store.ts) e só relê este valor ao carregar,
-  // então a cor aparece onde o valor é lido, não na árvore já aberta; mudar quando o filetree desenhar do $.state.
-  on('state.set', { plugin: 'filetree', key: 'tree' }, async ($, e, next) => {
-    const v: Partial<Marcas> | undefined = e.value
-    const ok = v && typeof v.root === 'string' && Array.isArray(v.flash) && Array.isArray(v.flashDim) && v.flashTones
-    return next(ok ? { ...e, value: await casos(portas($)).marcasDaArvore(e.value) } : e)
   }).catch(($, e, next) => next(e))
 
   on('ui.render', { component: 'Pane', requestId: PAINEL }, async ($, e) => {
@@ -169,7 +160,8 @@ export const register: Register = on => {
 
     const card = (a: Agente, nivel: number) => {
       const tempo = duracao((a.fim ?? Math.max(agora, a.inicio)) - a.inicio)
-      const mais = a.alterados.length - ARQUIVOS_NO_CARD
+      const comLidos = abre[`lidos:${a.id}`] === true
+      const linhas = arvore(a.alterados, a.lidos, a.cwd ?? raiz, comLidos, LINHAS_ARVORE)
       const mAberta = abre[`missao:${a.id}`] === true
       const cAberta = abre[`conclusao:${a.id}`] === true
       const curta = a.conclusao ? resumo(a.conclusao) : ''
@@ -184,10 +176,15 @@ export const register: Register = on => {
             </Box>
           </Box>
           <Text>{`Alterou ${a.alterados.length} · Leu ${a.lidos.length}`}</Text>
-          {a.alterados.slice(0, ARQUIVOS_NO_CARD).map(f => (
-            <Text dimColor>{`  ${relativo(f)}`}</Text>
+          {linhas.map(l => (
+            // Alterados na cor do agente; lidos e "+N mais" esmaecidos; pastas no texto padrão.
+            <Text {...(l.tipo === 'alterado' ? { color: corDe(a) } : l.tipo === 'pasta' ? {} : { dimColor: true })}>
+              {`${'  '.repeat(l.nivel + 1)}${l.texto}`}
+            </Text>
           ))}
-          {mais > 0 && <Text dimColor>{`  +${mais} arquivos`}</Text>}
+          {a.lidos.some(f => !a.alterados.includes(f)) && (
+            <Button key={`lidos:${a.id}`} plain dimColor label={comLidos ? 'Ocultar lidos' : 'Mostrar lidos'} onPress={alternar(`lidos:${a.id}`)} />
+          )}
           <Button key={`missao:${a.id}`} plain dimColor label={mAberta ? 'Missão ▾' : 'Missão ▸'} onPress={alternar(`missao:${a.id}`)} />
           {mAberta ? <Text>{a.missao}</Text> : <Text dimColor wrap="truncate-end">{truncar(a.missao.split('\n')[0] ?? '', 100)}</Text>}
           {a.conclusao && <Text bold>Conclusão</Text>}

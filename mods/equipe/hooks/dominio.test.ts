@@ -1,8 +1,8 @@
 // Testes do Domínio: funções puras, sem $.
 import { expect, test } from 'claude-code/testing'
 import {
-  anotar, classificar, concluir, corDe, duracao, encerradosNaLista, equipeVazia, HEX, LIMITE, marcar, ordenar, registrar,
-  resumo, tonsAtivos, TONS, type Equipe, type Marcas,
+  anotar, arvore, classificar, concluir, corDe, duracao, encerradosNaLista, equipeVazia, HEX, LIMITE, ordenar, registrar,
+  resumo, TONS, type Equipe,
 } from './dominio'
 
 const novo = (id: string, inicio: number, pai?: string) => ({ id, pai, descricao: `agente ${id}`, tipo: 'Explore', missao: `missão ${id}`, inicio })
@@ -64,25 +64,43 @@ test('lista do engine fecha só quem ainda consta rodando', () => {
   ])
 })
 
-const arvore = (m: Partial<Marcas> = {}): Marcas => ({ root: '/r', flash: [], flashDim: [], flashOn: false, flashTones: {}, ...m })
+const ver = (linhas: ReturnType<typeof arvore>) => linhas.map(l => `${'  '.repeat(l.nivel)}${l.texto} [${l.tipo}]`)
 
-test('filetree: arquivo de agente em execução ganha o tom dele, mesmo o que o filetree marcou em orange', () => {
-  let eq = anotar(anotar(equipe('a', 'b'), 'a', 'Edit', '/r/a.ts'), 'b', 'Edit', '/r/b.ts')
-  eq = anotar(eq, 'b', 'Edit', '/fora/c.ts')
-  const antes = arvore({ flash: ['/r/a.ts', '/r/d.ts'], flashOn: true, flashTones: { '/r/a.ts': 'orange', '/r/d.ts': 'orange' } })
-  const depois = marcar(antes, tonsAtivos(eq))
-  expect(depois.flashTones).toEqual({ '/r/a.ts': 'green', '/r/b.ts': 'teal', '/r/d.ts': 'orange' })
-  expect(depois.flash).toEqual(['/r/a.ts', '/r/d.ts', '/r/b.ts'])
-  // Com o flash do filetree apagado, as marcas do agente ficam sozinhas e acesas.
-  const apagado = marcar(arvore({ flashDim: ['/r'], flashTones: { '/r/velho': 'purple' } }), tonsAtivos(eq))
-  expect(apagado).toEqual({ root: '/r', flash: ['/r/a.ts', '/r/b.ts'], flashDim: [], flashOn: true, flashTones: { '/r/a.ts': 'green', '/r/b.ts': 'teal' } })
+test('mini-árvore: relativa à raiz, pasta em comum agrupada e comprimida, contagem por pasta', () => {
+  const alterados = ['/r/src/app/x/b.ts', '/r/src/app/x/a.ts', '/r/src/app/y/c.ts', '/r/package.json']
+  const lidos = ['/r/README.md', '/r/src/app/x/a.ts', '/r/docs/guia/uso.md']
+  expect(ver(arvore(alterados, lidos, '/r/', false, 20))).toEqual([
+    'src/app/ — 3 alterados [pasta]',
+    '  x/ — 2 alterados [pasta]',
+    '    a.ts [alterado]',
+    '    b.ts [alterado]',
+    '  y/ — 1 alterado [pasta]',
+    '    c.ts [alterado]',
+    'package.json [alterado]',
+  ])
+  // Com os lidos: o que também foi alterado não repete; pasta só de lidos entra comprimida.
+  expect(ver(arvore(alterados, lidos, '/r', true, 20))).toEqual([
+    'docs/guia/ — 1 lido [pasta]',
+    '  uso.md [lido]',
+    'src/app/ — 3 alterados [pasta]',
+    '  x/ — 2 alterados [pasta]',
+    '    a.ts [alterado]',
+    '    b.ts [alterado]',
+    '  y/ — 1 alterado [pasta]',
+    '    c.ts [alterado]',
+    'package.json [alterado]',
+    'README.md [lido]',
+  ])
+  // Fora da raiz o caminho segue inteiro, sem a barra inicial; tudo numa pasta só comprime até ela.
+  expect(ver(arvore(['/fora/a/b/c.ts'], [], '/r', false, 20))).toEqual(['fora/a/b/ — 1 alterado [pasta]', '  c.ts [alterado]'])
+  expect(arvore([], [], '/r', true, 20)).toEqual([])
 })
 
-test('filetree: agente encerrado não força mais o tom; nada a marcar devolve o mesmo valor', () => {
-  const eq = concluir(anotar(equipe('a'), 'a', 'Edit', '/r/a.ts'), 'a', 'completed', 'ok', 1)
-  const antes = arvore({ flash: ['/r/a.ts'], flashOn: true, flashTones: { '/r/a.ts': 'orange' } })
-  expect(tonsAtivos(eq)).toEqual({})
-  expect(marcar(antes, tonsAtivos(eq))).toBe(antes)
+test('mini-árvore: acima do limite, as primeiras linhas e "+N mais"', () => {
+  const muitos = Array.from({ length: 15 }, (_, i) => `/r/src/f${String(i).padStart(2, '0')}.ts`)
+  const linhas = arvore(muitos, [], '/r', false, 5)
+  expect(ver(linhas)).toEqual(['src/ — 15 alterados [pasta]', '  f00.ts [alterado]', '  f01.ts [alterado]', '  f02.ts [alterado]', '+12 mais [mais]'])
+  expect(arvore(muitos.slice(0, 4), [], '/r', false, 5)).toHaveLength(5)
 })
 
 const luz = (hex: string) => {

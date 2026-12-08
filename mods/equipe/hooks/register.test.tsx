@@ -1,6 +1,6 @@
-// Testes da Apresentação: eventos do engine até o painel e o filetree, pelo kit do engine.
+// Testes da Apresentação: eventos do engine até o painel, pelo kit do engine, sem nenhum outro plugin carregado.
 import { expect, mock, test, type Engine } from 'claude-code/testing'
-import type { On, Register } from 'claude-code'
+import type { On } from 'claude-code'
 import { HEX } from './dominio'
 
 const PANE = {
@@ -31,7 +31,8 @@ async function doisAgentes($: Engine) {
   await $.session.start({ cwd: '/repo', surface: 'desktop', isInteractive: true })
   await $.agent.spawn({ ...SPAWN, prompt: 'Investigar o fluxo X\nCom detalhe', description: 'Pai', subagentType: 'Explore' })
   await $.agent.spawn({ ...SPAWN, prompt: 'Corrigir o arquivo a', description: 'Filho', subagentType: 'general-purpose', parentAgentId: 'a1' })
-  await $.tool.call({ tool: 'Edit', file_path: '/repo/src/a.ts', old_string: 'x', new_string: 'y', agentId: 'a2' })
+  await $.tool.call({ tool: 'Edit', file_path: '/repo/src/app/x/a.ts', old_string: 'x', new_string: 'y', agentId: 'a2' })
+  await $.tool.call({ tool: 'Write', file_path: '/repo/src/app/x/b.ts', content: 'z', agentId: 'a2' })
   await $.tool.call({ tool: 'Read', file_path: '/repo/README.md', agentId: 'a2' })
 }
 const reportar = ($: Engine, status: 'completed' | 'failed', text: string) =>
@@ -56,8 +57,24 @@ test('dois agentes, filho sob o pai: card com missão, tipo, estado, arquivos e 
     expect(await ui.find({ type: 'Text', text: 'Explore · claude-teste' })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^rodando · 5s$/ })).toBeDefined()
     expect(await ui.find({ type: 'Text', text: /^concluído · 5s$/ })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: 'Alterou 1 · Leu 1' })).toBeDefined()
-    expect(await ui.find({ type: 'Text', text: '  src/a.ts' })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: 'Alterou 2 · Leu 1' })).toBeDefined()
+    // Mini-árvore: pastas em comum comprimidas, alterados na cor do agente, lidos atrás de "Mostrar lidos".
+    const arvore = async () =>
+      (await ui.findAll({ type: 'Text' })).filter(t => /^ {2,}[\w.+]/.test(t.text)).map(t => [t.text, t.props.color ?? (t.props.dimColor ? 'esmaecido' : '')])
+    expect(await arvore()).toEqual([
+      ['  src/app/x/ — 2 alterados', ''],
+      ['    a.ts', HEX.teal],
+      ['    b.ts', HEX.teal],
+    ])
+    await ui.press({ key: 'lidos:a2' })
+    expect(await arvore()).toEqual([
+      ['  src/app/x/ — 2 alterados', ''],
+      ['    a.ts', HEX.teal],
+      ['    b.ts', HEX.teal],
+      ['  README.md', 'esmaecido'],
+    ])
+    await ui.press({ key: 'lidos:a2' })
+    expect(await ui.find({ key: 'lidos:a1' })).toBeUndefined()
     // Missão recolhida mostra a primeira linha; expandida, o texto inteiro.
     expect(await ui.find({ type: 'Text', text: 'Investigar o fluxo X' })).toBeDefined()
     await ui.press({ key: 'missao:a1' })
@@ -145,54 +162,28 @@ test('nenhum hook bloqueia ou altera agent.spawn, tool.call e agent.report', asy
   expect(visto.report[0]).toEqual(expect.objectContaining(rep))
 })
 
-const valorArvore = (flashTones: Record<string, string>, flashOn = true) => ({
-  root: '/repo',
-  nodes: [],
-  expanded: [],
-  flash: Object.keys(flashTones),
-  flashDim: [],
-  flashOn,
-  flashTones,
-})
-
-// Um filetree mínimo (carregado à parte, sem fechar sobre este arquivo): dono do valor `tree`,
-// grava pelo próprio $.state e responde com o que ficou gravado.
-const filetree = {
-  name: 'filetree',
-  register: ((on: On) => {
-    on('command.run', { command: 'arvore' }, async ($, e) => {
-      await $.state.set({ plugin: 'filetree', key: 'tree' }, JSON.parse(e.args))
-      return { text: JSON.stringify((await $.state.get({ plugin: 'filetree', key: 'tree' })).value) }
-    })
-  }) as Register,
-}
-
-test('filetree: arquivo alterado por agente em execução sai no tom dele; depois do report, não é mais forçado', { plugins: [filetree] }, async ($, on) => {
+test('mini-árvore longa termina em "+N mais"', async ($, on) => {
   engine(on)
   await doisAgentes($)
-  const gravar = async (v: ReturnType<typeof valorArvore>) => {
-    const r = await $.command.run({ command: 'arvore', args: JSON.stringify(v), origin: 'user', presentation: 'inline' } as never)
-    return JSON.parse((r as { text: string }).text) as ReturnType<typeof valorArvore>
-  }
-  // O filetree marcou o arquivo no tom padrão: o agente a2 (teal) ainda roda.
-  const durante = await gravar(valorArvore({ '/repo/src/a.ts': 'orange', '/repo/outro.ts': 'orange' }))
-  expect(durante.flashTones).toEqual({ '/repo/src/a.ts': 'teal', '/repo/outro.ts': 'orange' })
-  expect(durante.nodes).toEqual([])
-  // Com o flash apagado, a marca do agente em execução continua forçada.
-  const apagado = await gravar(valorArvore({}, false))
-  expect([apagado.flash, apagado.flashOn, apagado.flashTones]).toEqual([['/repo/src/a.ts'], true, { '/repo/src/a.ts': 'teal' }])
+  for (let i = 0; i < 15; i++)
+    await $.tool.call({ tool: 'Write', file_path: `/repo/lib/f${String(i).padStart(2, '0')}.ts`, content: '', agentId: 'a1' })
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect(await ui.find({ type: 'Text', text: '  lib/ — 15 alterados' })).toBeDefined()
+  // 12 linhas no card: a pasta, dez arquivos e "+5 mais".
+  expect(await ui.find({ type: 'Text', text: '    f09.ts' })).toBeDefined()
+  expect(await ui.find({ type: 'Text', text: '    f10.ts' })).toBeUndefined()
+  expect((await ui.find({ type: 'Text', text: '  +5 mais' }))?.props.dimColor).toBe(true)
+  await ui.unmount()
+})
 
+// Nenhum teste deste arquivo passa `plugins`: o mod roda sozinho. Este cobre a jornada inteira assim.
+// (Que ele só lê e escreve o próprio estado, quem prova é o validate: "state reads/writes: equipe.*".)
+test('funciona sem nenhum outro plugin carregado: spawn, arquivos, report e painel', async ($, on) => {
+  engine(on)
+  await doisAgentes($)
   await reportar($, 'completed', 'ok')
-  const depois = await gravar(valorArvore({ '/repo/src/a.ts': 'orange' }))
-  expect(depois.flashTones).toEqual({ '/repo/src/a.ts': 'orange' })
-  const semFlash = await gravar(valorArvore({}, false))
-  expect([semFlash.flash, semFlash.flashOn]).toEqual([[], false])
-})
-
-test('sem o filetree, o painel funciona igual (nada lê ou escreve o valor dele)', async ($, on) => {
-  engine(on)
-  await doisAgentes($)
   const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
   expect(await ui.findAll({ type: 'Svg' })).toHaveLength(2)
+  expect(await ui.find({ type: 'Text', text: '    a.ts' })).toBeDefined()
   await ui.unmount()
 })
