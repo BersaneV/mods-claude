@@ -1,0 +1,1 @@
+{ "name": "equipe", "version": "0.1.0", "description": "Painel com cada agente da sessão como um claudinho na sua cor: missão, estado, árvore dos arquivos que alterou e leu, e conclusão", "types": "./types/index.d.ts" }
