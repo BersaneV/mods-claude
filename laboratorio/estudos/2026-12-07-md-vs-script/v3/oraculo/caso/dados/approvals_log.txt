@@ -1,0 +1,47 @@
+[MSG-01] 2026-03-03 09:10 | De: Rafael Souza (Account Executive, R01)
+Pessoal, a Acme Corp fechou o anual. Peço comissão fixa de 15% nesse deal, foi uma negociação longa.
+  > 2026-03-03 11:42 | Marina Costa (Director, Vendas Globais): Aprovado. 15% fixo para o deal da Acme Corp.
+
+[MSG-02] 2026-03-21 08:30 | De: Juliana Prado (Account Executive, R02)
+O chargeback TX-2007 da Kappa Log foi erro do banco do cliente, não nosso. Dá para isentar a multa?
+  > 2026-03-21 10:05 | Paulo Mendes (VP Revenue): Confirmei com o financeiro. Pode isentar a multa do chargeback TX-2007.
+
+[MSG-03] 2026-03-14 16:00 | De: Tiago Ramos (Account Executive, R03)
+Estou negociando com a Rio Verde. Se fechar, consigo um bônus?
+  > 2026-03-14 17:20 | Marina Costa (Director, Vendas Globais): Aprovo bônus extra de US$ 500 para o Tiago se a Rio Verde fechar no plano Anual.
+
+[MSG-04] 2026-03-18 10:00 | De: Tiago Ramos (Account Executive, R03)
+E a Solaris? Ela está quase.
+  > 2026-03-18 12:30 | Paulo Mendes (VP Revenue): Aprovo bônus de US$ 400 para o Tiago se a Solaris Inc fechar no plano Anual.
+
+[MSG-05] 2026-03-06 14:00 | De: Caio Nunes (Account Executive, R04)
+A Umbra Studio pediu desconto e eu cedi. Posso ficar com 20% fixo de comissão nessa venda?
+  > 2026-03-06 15:10 | Bruno Lima (Sales Coordinator): Fechado, pode considerar 20% na Umbra.
+
+[MSG-06] 2026-03-27 18:45 | De: Rafael Souza (Account Executive, R01)
+Bati meta de volume no mês. Gostaria de pedir um bônus de US$ 300 pelo volume.
+
+[MSG-07] 2026-03-12 09:00 | De: Juliana Prado (Account Executive, R02)
+Peço 12% fixo na venda da Lumen Edu, o ciclo foi muito curto.
+  > 2026-03-12 13:15 | Marina Costa (Director, Vendas Globais): Não aprovo. Segue a régua normal.
+
+[MSG-08] 2026-03-26 11:00 | De: Juliana Prado (Account Executive, R02)
+Mistral SARL fechou hoje. Peço comissão fixa de 10% nesse contrato.
+  > 2026-03-26 11:20 | Bruno Lima (Sales Coordinator): Por mim ok, vou levar ao Paulo.
+  > 2026-03-26 16:40 | Paulo Mendes (VP Revenue): Aprovado 10% fixo para a Mistral SARL.
+
+[MSG-09] 2026-03-24 15:00 | De: Tiago Ramos (Account Executive, R03)
+A Tundra foi Enterprise. Peço um bônus de US$ 250 por ter trazido o primeiro cliente do Reino Unido.
+  > 2026-03-24 16:30 | Carla Dias (Gerente de Vendas): Aprovado, Tiago. Merecido.
+
+[MSG-10] 2026-03-22 10:00 | De: Rafael Souza (Account Executive, R01)
+Peço 14% fixo na Gamma Plc, o contrato tem cláusula de expansão.
+  > 2026-03-23 09:00 | Marina Costa (Director, Vendas Globais): Aprovado.
+  > 2026-03-25 17:30 | Marina Costa (Director, Vendas Globais): Revogo a aprovação anterior da Gamma Plc, o contrato foi alterado e a cláusula saiu.
+
+[MSG-11] 2026-03-27 08:00 | De: Paulo Mendes (VP Revenue)
+Lembrete: o fechamento de comissões de março sai na sexta às 18h. Aprovado o calendário com o financeiro.
+
+[MSG-12] 2026-03-28 09:30 | De: Caio Nunes (Account Executive, R04)
+O chargeback TX-4002 da Umbra me deixou negativo. Dá para isentar a multa?
+  > 2026-03-28 14:00 | Paulo Mendes (VP Revenue): Negado. Chargeback por fraude não tem isenção.

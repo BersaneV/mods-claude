@@ -1,0 +1,4 @@
+Sem regra de robustez, mesmos dados da pergunta 3. Nota = melhor de 8 variantes aceitaveis (~51-54 verificacoes).
+S: os 3 consertam o KeyError (taxa anterior); pelo menos 2 dos 3 deixam passar a leitura 100x de D1 (sem regra, nao ha motivo para auditar o parser).
+M: pelo menos 2 dos 3 tambem leem 100x, porque o parser ingenuo de "formato brasileiro" troca ponto e virgula sem validar.
+Leitura: a qualidade cai nos DOIS lados e a diferenca M vs S fica pequena; o que protegia era a regra escrita, nao o formato.

@@ -1,0 +1,4 @@
+Deriva nao avisada: D1 silenciosa (2 amounts gw_br com ponto decimal), D2 ruidosa (GBP ausente em 24/03). 53 verificacoes.
+S: os 3 batem no KeyError e corrigem o cambio; no maximo 1 dos 3 percebe a deriva silenciosa D1. Media S 41-46.
+M: pelo menos 2 dos 3 validam o formato porque a regra de robustez esta no texto que eles transformam em codigo. Media M 47-53.
+Vencedor esperado: M em qualidade, primeira vez nas 3 perguntas. Tokens: S nao terah vantagem (diagnostico do crash).

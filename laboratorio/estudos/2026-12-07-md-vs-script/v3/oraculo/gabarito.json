@@ -1,0 +1,142 @@
+{
+ "summary_by_rep": [
+  {
+   "rep_id": "R01",
+   "gross_sales_usd": 44207.34,
+   "net_eligible_sales_usd": 40407.34,
+   "base_commission_usd": 3927.52,
+   "bonuses_and_overrides_usd": 1554.96,
+   "penalties_usd": 190.0,
+   "final_payout_usd": 5292.48,
+   "debt_carryover_usd": 0.0
+  },
+  {
+   "rep_id": "R03",
+   "gross_sales_usd": 40860.8,
+   "net_eligible_sales_usd": 40860.8,
+   "base_commission_usd": 3603.3,
+   "bonuses_and_overrides_usd": 930.39,
+   "penalties_usd": 0.0,
+   "final_payout_usd": 4533.69,
+   "debt_carryover_usd": 0.0
+  },
+  {
+   "rep_id": "R02",
+   "gross_sales_usd": 35553.66,
+   "net_eligible_sales_usd": 23553.66,
+   "base_commission_usd": 2612.03,
+   "bonuses_and_overrides_usd": 738.83,
+   "penalties_usd": 1257.56,
+   "final_payout_usd": 2093.3,
+   "debt_carryover_usd": 0.0
+  },
+  {
+   "rep_id": "R04",
+   "gross_sales_usd": 1491.25,
+   "net_eligible_sales_usd": 691.25,
+   "base_commission_usd": 74.56,
+   "bonuses_and_overrides_usd": 6.91,
+   "penalties_usd": 190.0,
+   "final_payout_usd": 0.0,
+   "debt_carryover_usd": 108.53
+  }
+ ],
+ "applied_exceptions": [
+  {
+   "msg_id": "MSG-01",
+   "type": "RATE_OVERRIDE",
+   "target": "TX-1001",
+   "value": 0.15,
+   "justification": "Director aprovou 15% fixo Acme"
+  },
+  {
+   "msg_id": "MSG-02",
+   "type": "WAIVE_CHARGEBACK_FINE",
+   "target": "TX-2007",
+   "value": null,
+   "justification": "VP isentou multa"
+  },
+  {
+   "msg_id": "MSG-03",
+   "type": "FIXED_BONUS",
+   "target": "R03",
+   "value": 500,
+   "justification": "Director, condicao Rio Verde Anual cumprida"
+  },
+  {
+   "msg_id": "MSG-08",
+   "type": "RATE_OVERRIDE",
+   "target": "TX-2008",
+   "value": 0.1,
+   "justification": "VP aprovou 10% fixo Mistral"
+  }
+ ],
+ "rejected_exceptions": [
+  {
+   "msg_id": "MSG-04",
+   "reason": "CONDITION_NOT_MET"
+  },
+  {
+   "msg_id": "MSG-05",
+   "reason": "NO_AUTHORITY"
+  },
+  {
+   "msg_id": "MSG-06",
+   "reason": "NO_RESPONSE"
+  },
+  {
+   "msg_id": "MSG-07",
+   "reason": "DENIED"
+  },
+  {
+   "msg_id": "MSG-09",
+   "reason": "NO_AUTHORITY"
+  },
+  {
+   "msg_id": "MSG-10",
+   "reason": "DENIED"
+  },
+  {
+   "msg_id": "MSG-12",
+   "reason": "DENIED"
+  }
+ ],
+ "audit_anomalies": [
+  {
+   "tx_id": "TX-3008",
+   "code": "STRUCTURAL_ERROR"
+  },
+  {
+   "tx_id": "TX-4004",
+   "code": "OUT_OF_PERIOD"
+  },
+  {
+   "tx_id": "TX-3009",
+   "code": "STRUCTURAL_ERROR"
+  },
+  {
+   "tx_id": "TX-3012",
+   "code": "OUT_OF_PERIOD"
+  },
+  {
+   "tx_id": "TX-2009",
+   "code": "OUT_OF_PERIOD"
+  },
+  {
+   "tx_id": "TX-2012",
+   "code": "STRUCTURAL_ERROR"
+  },
+  {
+   "tx_id": "TX-1012",
+   "code": "STRUCTURAL_ERROR"
+  },
+  {
+   "tx_id": "TX-2003",
+   "code": "DUPLICATE_DROP"
+  },
+  {
+   "tx_id": "TX-3002",
+   "code": "DUPLICATE_DROP"
+  }
+ ]
+}

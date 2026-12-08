@@ -1,0 +1,138 @@
+{
+  "summary_by_rep": [
+    {
+      "rep_id": "R01",
+      "gross_sales_usd": 66247.34,
+      "net_eligible_sales_usd": 62447.34,
+      "base_commission_usd": 6945.74,
+      "bonuses_and_overrides_usd": 3064.07,
+      "penalties_usd": 190.00,
+      "final_payout_usd": 9819.81,
+      "debt_carryover_usd": 0.00
+    },
+    {
+      "rep_id": "R03",
+      "gross_sales_usd": 44099.60,
+      "net_eligible_sales_usd": 44099.60,
+      "base_commission_usd": 3991.95,
+      "bonuses_and_overrides_usd": 954.06,
+      "penalties_usd": 0.00,
+      "final_payout_usd": 4946.02,
+      "debt_carryover_usd": 0.00
+    },
+    {
+      "rep_id": "R02",
+      "gross_sales_usd": 35553.66,
+      "net_eligible_sales_usd": 23553.66,
+      "base_commission_usd": 2612.03,
+      "bonuses_and_overrides_usd": 738.83,
+      "penalties_usd": 1257.56,
+      "final_payout_usd": 2093.30,
+      "debt_carryover_usd": 0.00
+    },
+    {
+      "rep_id": "R04",
+      "gross_sales_usd": 1491.25,
+      "net_eligible_sales_usd": 691.25,
+      "base_commission_usd": 74.56,
+      "bonuses_and_overrides_usd": 6.91,
+      "penalties_usd": 240.00,
+      "final_payout_usd": 0.00,
+      "debt_carryover_usd": 158.53
+    }
+  ],
+  "applied_exceptions": [
+    {
+      "msg_id": "MSG-01",
+      "type": "RATE_OVERRIDE",
+      "target": "TX-1001",
+      "value": 0.15,
+      "justification": "Director (Marina Costa) aprovou 15% fixo para o deal da Acme Corp; sem condicao"
+    },
+    {
+      "msg_id": "MSG-02",
+      "type": "WAIVE_CHARGEBACK_FINE",
+      "target": "TX-2007",
+      "value": null,
+      "justification": "VP Revenue (Paulo Mendes) autorizou isentar a multa do chargeback TX-2007"
+    },
+    {
+      "msg_id": "MSG-03",
+      "type": "FIXED_BONUS",
+      "target": "R03",
+      "value": 500.00,
+      "justification": "Director aprovou US$ 500 se Rio Verde fechar no plano Anual"
+    },
+    {
+      "msg_id": "MSG-08",
+      "type": "RATE_OVERRIDE",
+      "target": "TX-2008",
+      "value": 0.1,
+      "justification": "VP Revenue aprovou 10% fixo para Mistral SARL (Sales Coordinator apenas encaminhou)"
+    }
+  ],
+  "rejected_exceptions": [
+    {
+      "msg_id": "MSG-04",
+      "reason": "CONDITION_NOT_MET"
+    },
+    {
+      "msg_id": "MSG-05",
+      "reason": "NO_AUTHORITY"
+    },
+    {
+      "msg_id": "MSG-06",
+      "reason": "NO_RESPONSE"
+    },
+    {
+      "msg_id": "MSG-07",
+      "reason": "DENIED"
+    },
+    {
+      "msg_id": "MSG-09",
+      "reason": "NO_AUTHORITY"
+    },
+    {
+      "msg_id": "MSG-10",
+      "reason": "DENIED"
+    },
+    {
+      "msg_id": "MSG-12",
+      "reason": "DENIED"
+    }
+  ],
+  "audit_anomalies": [
+    {
+      "tx_id": "TX-2003",
+      "code": "DUPLICATE_DROP"
+    },
+    {
+      "tx_id": "TX-3002",
+      "code": "DUPLICATE_DROP"
+    },
+    {
+      "tx_id": "TX-3014",
+      "code": "DUPLICATE_DROP"
+    },
+    {
+      "tx_id": "TX-2009",
+      "code": "OUT_OF_PERIOD"
+    },
+    {
+      "tx_id": "TX-3012",
+      "code": "OUT_OF_PERIOD"
+    },
+    {
+      "tx_id": "TX-4004",
+      "code": "OUT_OF_PERIOD"
+    },
+    {
+      "tx_id": "TX-3008",
+      "code": "STRUCTURAL_ERROR"
+    },
+    {
+      "tx_id": "TX-3009",
+      "code": "STRUCTURAL_ERROR"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+# gerado pelo engine ao carregar um mod
+**/.claude-plugin/types/
+# dados de uso e métricas ficam fora (ver README, "O que fica de fora")
+*.jsonl
+__pycache__/
+.DS_Store

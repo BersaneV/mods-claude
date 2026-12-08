@@ -1,0 +1,6 @@
+Cenario LedgerClean, 51 verificacoes, Haiku x3 por guia.
+S: media 47-51/51, variancia baixa; erros concentrados em excecoes (MSG-11 lembrete com "Aprovado", MSG-08 coordenador+VP, MSG-10 revogacao).
+M: media 36-45/51, variancia alta; erros nos 28 campos numericos (horario de verao, valor BR, cambio fallback, arredondamento 108.53, dedupe em cadeia).
+Excecoes (12 msgs): sem diferenca relevante entre M e S (mesmo texto).
+Tempo e tokens: M gasta mais.
+Leitura: a tese do Victor se confirma NESTE cenario, mas porque o script transfere trabalho ja feito e testado; nao porque instrucao .md seja mal seguida.

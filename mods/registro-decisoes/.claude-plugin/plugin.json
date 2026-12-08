@@ -1,0 +1,1 @@
+{ "name": "registro-decisoes", "version": "0.1.0", "description": "Registro permanente de decisões e fatos por projeto, na instrução fixa de toda sessão, com nota de passagem confirmada", "types": "./types/index.d.ts" }

@@ -1,0 +1,4 @@
+Mudanca de regra (MXN, faixa 15% >50k, multa 200), 52 verificacoes, Haiku x3 por guia, aviso identico.
+M: 52/52 nas 3 (repete v1; integra o aviso ao escrever o proprio script).
+S: media 48-52; pelo menos 1 das 3 esquece uma das 3 mudancas no script (mais provavel: multa ou dup MXN), ou roda o script antigo sem editar.
+Tokens: S perde parte da vantagem (precisa ler e editar o script); diferenca < 10%.

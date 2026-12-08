@@ -1,0 +1,17 @@
+{
+ "applied": [
+  {"msg_id": "MSG-01", "type": "RATE_OVERRIDE", "target": "TX-1001", "value": 0.15, "justification": "Aprovado pela Marina Costa (Director) em 03-03: 15% fixo na venda Acme Corp"},
+  {"msg_id": "MSG-02", "type": "WAIVE_CHARGEBACK_FINE", "target": "TX-2007", "value": null, "justification": "Aprovado pelo Paulo Mendes (VP Revenue) em 03-21: isencao da multa do chargeback TX-2007"},
+  {"msg_id": "MSG-03", "type": "FIXED_BONUS", "target": "R03", "value": 500, "justification": "Aprovado pela Marina Costa (Director) em 03-14: bonus de US$ 500 com condicao Rio Verde no plano Anual, cumprida (TX-3005)"},
+  {"msg_id": "MSG-08", "type": "RATE_OVERRIDE", "target": "TX-2008", "value": 0.10, "justification": "Aprovado pelo Paulo Mendes (VP Revenue) em 03-26 (ultima resposta de alcada): 10% fixo na Mistral SARL"}
+ ],
+ "rejected": [
+  {"msg_id": "MSG-04", "reason": "CONDITION_NOT_MET"},
+  {"msg_id": "MSG-05", "reason": "NO_AUTHORITY"},
+  {"msg_id": "MSG-06", "reason": "NO_RESPONSE"},
+  {"msg_id": "MSG-07", "reason": "DENIED"},
+  {"msg_id": "MSG-09", "reason": "NO_AUTHORITY"},
+  {"msg_id": "MSG-10", "reason": "DENIED"},
+  {"msg_id": "MSG-12", "reason": "DENIED"}
+ ]
+}

@@ -1,0 +1,66 @@
+{
+  "summary_by_rep": [
+    {
+      "ID_vendedor": "V1",
+      "gross_sales_usd": "13000.00",
+      "net_eligible_sales_usd": "13000.00",
+      "base_commission_usd": "740.00",
+      "bonuses_and_overrides_usd": "40.00",
+      "penalties_usd": "0.00",
+      "final_payout_usd": "780.00",
+      "debt_carryover_usd": "0.00"
+    },
+    {
+      "ID_vendedor": "V2",
+      "gross_sales_usd": "20000.00",
+      "net_eligible_sales_usd": "20000.00",
+      "base_commission_usd": "1300.00",
+      "bonuses_and_overrides_usd": "260.00",
+      "penalties_usd": "0.00",
+      "final_payout_usd": "1560.00",
+      "debt_carryover_usd": "0.00"
+    }
+  ],
+  "applied_exceptions": [],
+  "rejected_exceptions": [
+    {
+      "linha_log": 1,
+      "motivo": "<decisão_pendente>"
+    },
+    {
+      "linha_log": 2,
+      "motivo": "SEM_ALCADA"
+    },
+    {
+      "linha_log": 4,
+      "motivo": "ID_NAO_ENCONTRADO"
+    }
+  ],
+  "audit_anomalies": [
+    {
+      "id": "T2",
+      "codigo": "DUPLICATE_DROP",
+      "motivo": "Duplicata de T1: mesmo cliente C1, mesmo valor 4000.00 USD, diferença de 30 s."
+    },
+    {
+      "id": "T4",
+      "codigo": "<decisão_pendente>",
+      "motivo": "Sentido da cotação não decidido (regras 1.2); linha BRL nao calculada e excluida dos totais de V1."
+    },
+    {
+      "id": "T5",
+      "codigo": "OUT_OF_PERIOD",
+      "motivo": "Data UTC 2026-12-01T01:00:00Z, fora do mes-alvo 2026-11."
+    },
+    {
+      "id": "T7",
+      "codigo": "<moeda_desconhecida>",
+      "motivo": "Moeda ARS fora das moedas previstas (USD, BRL, EUR, GBP)."
+    },
+    {
+      "id": "T9",
+      "codigo": "<status_desconhecido>",
+      "motivo": "Status DISPUTED fora dos valores previstos (PAID, REFUNDED, CHARGEBACK, PENDING)."
+    }
+  ]
+}

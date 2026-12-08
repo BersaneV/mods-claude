@@ -1,0 +1,7 @@
+run,oraculo,total,variante,tokens,tool_uses,ms
+M1,51,51,dot_dot_prev,117875,5,87764
+S1,51,51,dot_dot_prev,119338,10,115079
+M3,53,53,err_err_prev,129232,7,127237
+S2,53,53,err_err_prev,119444,12,132544
+M2,53,53,err_err_prev,135438,10,169976
+S3,53,53,err_err_prev,123402,13,186559

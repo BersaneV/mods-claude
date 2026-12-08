@@ -1,0 +1,7 @@
+[2026-03-02 09:00] Ana (Director): aprovo comissão fixa de 15% para o deal do cliente C03 em março.
+[2026-03-05 10:30] Bruno (Analista): aprovo isenção de multa do chargeback T018.
+[2026-03-07 16:00] Dani (Analista): pode isentar a multa do chargeback T018?
+[2026-03-09 15:00] Carla (VP): aprovo isenção de multa do chargeback T020, desde que o cliente assine o termo até 31/03.
+[2026-03-10 11:00] Ana (Director): aprovo comissão fixa de 15% para T008.
+[2026-03-11 09:30] Carla (VP): aprovo isenção de multa do chargeback T024.
+[2026-03-11 17:00] Bruno (Analista): aprovo isenção de multa do chargeback T024.

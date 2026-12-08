@@ -1,0 +1,1 @@
+{ "name": "vigia-de-frentes", "version": "0.1.0", "description": "Avisa acima do prompt quando outra sessão está ativa no mesmo projeto", "types": "./types/index.d.ts" }

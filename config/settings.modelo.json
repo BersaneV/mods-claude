@@ -1,0 +1,117 @@
+{
+  "env": {
+    "ECC_DISABLED_HOOKS": "post:observe:continuous-learning,pre:observe,session:start,stop:evaluate-session,stop:plan-canvas-pending,stop:session-end",
+    "CLAUDE_CODE_PLUGIN_DIRS": "~/.claude/mods-victor/decisao-destacada:~/.claude/mods-victor/conversa-guiada:~/.claude/mods-victor/vigia-de-frentes:~/.claude/mods-victor/nivel-ponytail"
+  },
+  "includeCoAuthoredBy": false,
+  "model": "sonnet",
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|resume|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "sh /Users/victorbersanre/.claude/skills/planning-with-files/scripts/skill-hook.sh --event=userprompt",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash \"/Users/victorbersanre/.claude/ponytail-statusline.sh\""
+  },
+  "enabledPlugins": {
+    "ecc@ecc": true,
+    "superpowers@superpowers-marketplace": true,
+    "alest-observability@alest": true,
+    "ponytail@ponytail": true,
+    "serena@claude-plugins-official": true,
+    "claude-md-management@claude-plugins-official": true,
+    "code-simplifier@claude-plugins-official": true,
+    "code-review@claude-plugins-official": true,
+    "csharp-lsp@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true,
+    "php-lsp@claude-plugins-official": true,
+    "context7@claude-plugins-official": true,
+    "microsoft-docs@claude-plugins-official": true,
+    "oracledb@claude-plugins-official": true,
+    "filetree@claude-code-filetree": true
+  },
+  "extraKnownMarketplaces": {
+    "superpowers-marketplace": {
+      "source": {
+        "source": "github",
+        "repo": "obra/superpowers-marketplace"
+      }
+    },
+    "ecc": {
+      "source": {
+        "source": "git",
+        "url": "https://github.com/affaan-m/ECC.git"
+      }
+    },
+    "alest": {
+      "source": {
+        "source": "github",
+        "repo": "alest-github/Alestreability"
+      }
+    },
+    "claude-code-filetree": {
+      "source": {
+        "source": "github",
+        "repo": "data-goblin/claude-code-filetree"
+      }
+    }
+  },
+  "modelSettings": {
+    "claude-sonnet-5-5": {
+      "effortLevel": "high",
+      "autoCompactWindow": 1000000
+    },
+    "claude-opus-5-5": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-fable-5-2": {
+      "autoCompactWindow": 1000000
+    },
+    "claude-haiku-5-5": {
+      "autoCompactWindow": 1000000
+    }
+  },
+  "pluginConfigs": {
+    "ecc@ecc": {
+      "options": {
+        "hooks_enabled": true,
+        "hook_profile": "standard"
+      }
+    },
+    "oracledb@claude-plugins-official": {
+      "options": {
+        "oracle_connection_string": "<preencher localmente>",
+        "oracle_username": "<preencher localmente>",
+        "oracle_password": "<preencher localmente>",
+        "oracle_use_oci": "false"
+      }
+    },
+    "filetree@claude-code-filetree": {
+      "options": {
+        "work": "off",
+        "jump": "tree",
+        "collapse": "on",
+        "remote": "on",
+        "dates": "day-month",
+        "ignore": "node_modules obj dist .angular coverage TestResults",
+        "hints": "off",
+        "shimmer": "on"
+      }
+    }
+  },
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark",
+  "switchModelsOnFlag": true,
+  "inputNeededNotifEnabled": true,
+  "agentPushNotifEnabled": true
+}

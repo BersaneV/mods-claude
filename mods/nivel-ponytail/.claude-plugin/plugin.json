@@ -1,0 +1,1 @@
+{ "name": "nivel-ponytail", "version": "0.2.0", "description": "Barra única acima da caixa de mensagem: nível do ponytail (off, lite, full, ultra) e botão do filetree", "types": "./types/index.d.ts", "dependencies": ["filetree"] }

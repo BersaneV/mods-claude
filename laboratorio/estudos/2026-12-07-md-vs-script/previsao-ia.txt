@@ -1,0 +1,5 @@
+A (conhecido): S ~100%, M 95-100%. Script empata ou ganha por pouco; M pode ter 1 deslize.
+B (deslocado): S cai muito (marca INVALIDO o que era convertivel), M ganha com folga,
+mas erra algumas armadilhas ambiguas por converter demais.
+Variancia: S zero; M > zero.
+Conclusao esperada: H refutada como regra geral; confirmada para entrada conhecida/mecanica.

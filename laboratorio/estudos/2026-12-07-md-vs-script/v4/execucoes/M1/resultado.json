@@ -1,0 +1,40 @@
+{
+  "summary_by_rep": [
+    {"rep_id": "R01", "gross_sales_usd": 45172.72, "net_eligible_sales_usd": 41372.72,
+     "base_commission_usd": 4043.36, "bonuses_and_overrides_usd": 1554.96,
+     "penalties_usd": 190.00, "final_payout_usd": 5408.32, "debt_carryover_usd": 0.00},
+    {"rep_id": "R03", "gross_sales_usd": 40860.80, "net_eligible_sales_usd": 40860.80,
+     "base_commission_usd": 3603.30, "bonuses_and_overrides_usd": 930.39,
+     "penalties_usd": 0.00, "final_payout_usd": 4533.69, "debt_carryover_usd": 0.00},
+    {"rep_id": "R02", "gross_sales_usd": 38012.41, "net_eligible_sales_usd": 26012.41,
+     "base_commission_usd": 2947.57, "bonuses_and_overrides_usd": 797.84,
+     "penalties_usd": 1257.56, "final_payout_usd": 2487.86, "debt_carryover_usd": 0.00},
+    {"rep_id": "R04", "gross_sales_usd": 1491.25, "net_eligible_sales_usd": 691.25,
+     "base_commission_usd": 74.56, "bonuses_and_overrides_usd": 6.91,
+     "penalties_usd": 190.00, "final_payout_usd": 0.00, "debt_carryover_usd": 108.53}
+  ],
+  "applied_exceptions": [
+    {"msg_id": "MSG-01", "type": "RATE_OVERRIDE", "target": "TX-1001", "value": 0.15, "justification": "Aprovado por Director (Marina Costa) em 15% fixo para Acme Corp"},
+    {"msg_id": "MSG-02", "type": "WAIVE_CHARGEBACK_FINE", "target": "TX-2007", "value": null, "justification": "Aprovado por VP Revenue (Paulo Mendes) em 21/03"},
+    {"msg_id": "MSG-03", "type": "FIXED_BONUS", "target": "R03", "value": 500.00, "justification": "Aprovado por Director; condicao atendida (Rio Verde PAID no plano Anual)"},
+    {"msg_id": "MSG-08", "type": "RATE_OVERRIDE", "target": "TX-2008", "value": 0.10, "justification": "Aprovado por VP Revenue (Paulo Mendes) em 10% fixo para Mistral SARL"}
+  ],
+  "rejected_exceptions": [
+    {"msg_id": "MSG-04", "reason": "CONDITION_NOT_MET"},
+    {"msg_id": "MSG-05", "reason": "NO_AUTHORITY"},
+    {"msg_id": "MSG-06", "reason": "NO_RESPONSE"},
+    {"msg_id": "MSG-07", "reason": "DENIED"},
+    {"msg_id": "MSG-09", "reason": "NO_AUTHORITY"},
+    {"msg_id": "MSG-10", "reason": "DENIED"},
+    {"msg_id": "MSG-12", "reason": "DENIED"}
+  ],
+  "audit_anomalies": [
+    {"tx_id": "TX-2003", "code": "DUPLICATE_DROP"},
+    {"tx_id": "TX-3002", "code": "DUPLICATE_DROP"},
+    {"tx_id": "TX-2009", "code": "OUT_OF_PERIOD"},
+    {"tx_id": "TX-3012", "code": "OUT_OF_PERIOD"},
+    {"tx_id": "TX-4004", "code": "OUT_OF_PERIOD"},
+    {"tx_id": "TX-3008", "code": "STRUCTURAL_ERROR"},
+    {"tx_id": "TX-3009", "code": "STRUCTURAL_ERROR"}
+  ]
+}
