@@ -29,6 +29,7 @@ Item novo: coloque-o na pasta certa, acrescente a linha `caminho/no/repo|~/camin
 | `vigia-de-frentes` | 0.1.0 | avisa quando outra sessão está ativa no mesmo projeto | 3 |
 | `nivel-ponytail` | 0.2.0 | barra acima da caixa de mensagem com o nível do ponytail e o botão do filetree | 2 |
 | `registro-decisoes` | 0.1.0 | registro permanente de decisões e fatos por projeto, na instrução fixa de cada sessão | 33 + 9 (Python) |
+| `equipe` | 0.1.0 | painel "Agentes" (`/equipe`): cada subagente da sessão como um claudinho na sua cor, com missão, estado, arquivos e conclusão; os arquivos que ele altera ganham a mesma cor no valor `tree` do filetree | 20 |
 
 `registro-decisoes` **não está em `CLAUDE_CODE_PLUGIN_DIRS`**: está versionado e testado, mas desligado. Para ligar, acrescente `~/.claude/mods-victor/registro-decisoes` a essa variável no `~/.claude/settings.json`.
 

@@ -4,6 +4,7 @@ mods/decisao-destacada|~/.claude/mods-victor/decisao-destacada
 mods/nivel-ponytail|~/.claude/mods-victor/nivel-ponytail
 mods/registro-decisoes|~/.claude/mods-victor/registro-decisoes
 mods/vigia-de-frentes|~/.claude/mods-victor/vigia-de-frentes
+mods/equipe|~/.claude/mods-victor/equipe
 agentes/revisor-recorte.md|~/.claude/agents/revisor-recorte.md
 skills/leitura-critica|~/.codex/skills/leitura-critica
 skills/leitura-critica|~/.claude/skills/leitura-critica
